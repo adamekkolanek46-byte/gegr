@@ -101,23 +101,6 @@
     }
     @media(prefers-reduced-motion: reduce) { .photos img { transition: none; } }
 
-    .receiver-section { padding-block: 54px; border-top: 1px solid #e5e1de; }
-    .receiver-card { position:relative; overflow:hidden; padding:clamp(24px,5vw,48px); border:1px solid #e9d9e4; border-radius:26px; background:linear-gradient(135deg,#fff 0%,#fff4f8 55%,#f4f0fb 100%); box-shadow:0 18px 54px rgba(77,47,72,.08); }
-    .receiver-card::after { content:""; position:absolute; width:240px; height:240px; border-radius:50%; right:-90px; top:-130px; background:rgba(239,102,134,.1); pointer-events:none; }
-    .receiver-content { position:relative; z-index:1; display:grid; grid-template-columns:1.1fr .9fr; gap:32px; align-items:center; }
-    .receiver-copy h2 { max-width:550px; }
-    .receiver-copy p { max-width:580px; color:#68616c; }
-    .receiver-controls { display:grid; gap:11px; }
-    .receiver-controls label { font-size:12px; font-weight:700; }
-    .receiver-controls select,.receiver-controls button { width:100%; min-height:48px; border:1px solid #e0d5df; border-radius:12px; padding:12px 14px; font:inherit; }
-    .receiver-controls select { color:#35333d; background:#fff; }
-    .receiver-controls button { border:0; background:#ef6686; color:#fff; font-weight:700; cursor:pointer; box-shadow:0 8px 20px rgba(239,102,134,.2); transition:transform .16s,filter .16s; }
-    .receiver-controls button:hover { transform:translateY(-1px); filter:brightness(1.04); }
-    .receiver-controls button.stop { background:#554b5d; box-shadow:none; }
-    .receiver-controls button:disabled { opacity:.6; cursor:wait; }
-    .receiver-status { color:#69616e; font-size:12px; }
-    .receiver-status.active { color:#28734c; font-weight:700; }
-    .receiver-note { grid-column:1/-1; margin:0; color:#766c79; font-size:11px; line-height:1.6; }
     .test-incoming { position:fixed; z-index:9999; right:22px; bottom:22px; width:min(400px,calc(100vw - 32px)); }
     .test-incoming[hidden] { display:none; }
     .test-alert-card { position:relative; padding:24px; border:1px solid #e4d9e0; border-radius:18px; background:#fff; color:#35333d; box-shadow:0 22px 70px rgba(28,19,31,.28); animation:testAlertIn .45s cubic-bezier(.2,.8,.2,1); }
@@ -135,7 +118,6 @@
     .test-incoming[data-type="fullscreen"] .test-alert-card p { font-size:clamp(16px,2vw,20px); }
     .test-incoming[data-type="fullscreen"] .incoming-close { color:#fff; font-size:30px; }
     @keyframes testAlertIn { from { opacity:0; transform:translateY(18px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
-    @media(max-width:700px) { .receiver-content { grid-template-columns:1fr; gap:15px; } .receiver-note { grid-column:auto; } .receiver-section { padding-block:40px; } }
     @media(prefers-reduced-motion:reduce) { .test-alert-card { animation:none; } .receiver-controls button { transition:none; } }
   </style>
 </head>
@@ -169,13 +151,6 @@
       <div class="photos" id="photoPreview"></div>
       <p id="previewEmpty" class="copy">Nowe zdjęcia pojawią się jak zachce mi sie je dodać</p>
     </section>
-    <section class="receiver-section" aria-labelledby="receiver-title">
-      <div class="receiver-card"><div class="receiver-content">
-        <div class="receiver-copy"><p class="eyebrow">SYMULACJA CELL BROADCAST</p><h2 id="receiver-title">Telefon może odebrać testowy alert.</h2><p>Dołącz tę przeglądarkę do demonstracji. Gdy administrator nada komunikat, pokaże się on tutaj — także w trybie pełnoekranowym.</p></div>
-        <div class="receiver-controls"><span class="receiver-scope">Zasięg: wszystkie obszary</span><button id="receiver-toggle" type="button">Dołącz jako urządzenie</button><span id="receiver-status" class="receiver-status" aria-live="polite">Urządzenie nieaktywne</span></div>
-        <p class="receiver-note">Udział jest dobrowolny. Na liście urządzeń symulatora będzie widoczny losowy pseudonim, ogólny typ systemu; urządzenie odbiera komunikaty z każdego obszaru. Odbiór działa tylko przy otwartej stronie. Nie pobieramy GPS ani danych kontaktowych. Wyłączenie zatrzymuje odbiór, ale pseudonim pozostaje na liście testowej.</p>
-      </div></div>
-    </section>
   </div>
   </main>
   <footer class="wrap"><span>grupa genzie</span><a href="#info">Klałi czy klocki tetris?↑</a></footer>
@@ -191,23 +166,19 @@ photos.slice(0,3).forEach((src,i) => {
 });
 </script>
 <div id="test-incoming" class="test-incoming" hidden aria-live="assertive"><article class="test-alert-card"><button id="incoming-close" class="incoming-close" type="button" aria-label="Zamknij alert">×</button><small id="incoming-category"></small><h2 id="incoming-title"></h2><p id="incoming-message"></p><span id="incoming-area" class="incoming-area"></span></article></div>
-<script>
-const SB_URL="https://hldahabandnjzgympxlf.supabase.co/rest/v1",SB_KEY="sb_publishable_R7nCOfJydmt6Qw6pet9KMA_TE0KJo3I";
-const R_NAME="genzie_receiver_name",R_ACTIVE="genzie_receiver_active",R_CURSOR="genzie_receiver_cursor",R_SEEN="genzie_receiver_seen";
-let receiving=false,receiverName="",pollBusy=false,audioCtx=null;
+<script>const SB_URL="https://hldahabandnjzgympxlf.supabase.co/rest/v1",SB_KEY="sb_publishable_R7nCOfJydmt6Qw6pet9KMA_TE0KJo3I";
+let alertCursor="",pollBusy=false,audioCtx=null;
+const seenAlerts=new Set();
 const byId=id=>document.getElementById(id);
-const sb=async(path,options={})=>{const response=await fetch(SB_URL+"/"+path,{...options,headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,...(options.headers||{})}});if(!response.ok)throw Error(await response.text());return response.status===204?null:response;};
-function platformName(){const p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"Web";if(/iphone|ipad|ipod/i.test(p))return"iOS";if(/android/i.test(navigator.userAgent||""))return"Android";if(/win/i.test(p))return"Windows";if(/mac/i.test(p))return"macOS";if(/linux/i.test(p))return"Linux";return"Web";}
-async function unlockReceiverAudio(){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;try{audioCtx=audioCtx||new Audio();if(audioCtx.state==="suspended")await audioCtx.resume();}catch(e){}}
+async function sb(path){const response=await fetch(SB_URL+"/"+path,{cache:"no-store",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY}});if(!response.ok)throw Error(await response.text());return response;}
+async function unlockAlertAudio(){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;try{audioCtx=audioCtx||new Audio();if(audioCtx.state==="suspended")await audioCtx.resume();}catch(e){}}
 function beep(type){if(type==="notification")return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;audioCtx=audioCtx||new Audio();if(audioCtx.state==="suspended")audioCtx.resume();const notes=type==="fullscreen"?[520,780,520,780,520]:[880,660,880];notes.forEach((hz,i)=>{const at=audioCtx.currentTime+i*(type==="fullscreen" ? .22 : .16),osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type=type==="fullscreen"?"square":"sine";osc.frequency.value=hz;gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(type==="fullscreen" ? .10 : .12,at+.018);gain.gain.exponentialRampToValueAtTime(.0001,at+.14);osc.connect(gain);gain.connect(audioCtx.destination);osc.start(at);osc.stop(at+.15);});}catch(e){}}
-function syncReceiver(){receiverName=localStorage.getItem(R_NAME)||"";receiving=!!receiverName&&localStorage.getItem(R_ACTIVE)==="1";const button=byId("receiver-toggle"),status=byId("receiver-status");button.textContent=receiving?"Wyłącz odbiór":receiverName?"Wznów odbiór":"Dołącz jako urządzenie";button.classList.toggle("stop",receiving);status.textContent=receiving?"Urządzenie aktywne · wszystkie obszary":receiverName?"Odbiór wyłączony":"Urządzenie nieaktywne";status.classList.toggle("active",receiving);}
-function seenIds(){try{return JSON.parse(localStorage.getItem(R_SEEN)||"[]");}catch(e){return[];}}
-function remember(id){const ids=seenIds();if(!ids.includes(id))ids.push(id);localStorage.setItem(R_SEEN,JSON.stringify(ids.slice(-200)));}
-function showAlert(alert){const type=["notification","signal","fullscreen"].includes(alert.alert_type)?alert.alert_type:"notification",box=byId("test-incoming");box.dataset.type=type;byId("incoming-category").textContent="CELL BROADCAST · "+alert.category+" · "+(type==="fullscreen"?"PEŁNY EKRAN + SYGNAŁ":type==="signal"?"SYGNAŁ + POWIADOMIENIE":"POWIADOMIENIE");byId("incoming-title").textContent=alert.title;byId("incoming-message").textContent=alert.message;byId("incoming-area").textContent="Wszystkie obszary testowe";box.hidden=false;beep(type);}
-async function pollAlerts(){if(!receiving||pollBusy)return;pollBusy=true;try{let cursor=localStorage.getItem(R_CURSOR)||new Date().toISOString();localStorage.setItem(R_CURSOR,cursor);const path="broadcasts?select=id,title,category,message,area,severity,alert_type,created_at&simulation=eq.true&created_at=gte."+encodeURIComponent(cursor)+"&order=created_at.asc&limit=30";const alerts=await(await sb(path)).json(),seen=seenIds();if(!receiving)return;for(const a of alerts){if(Date.parse(a.created_at)>Date.parse(cursor)){cursor=a.created_at;localStorage.setItem(R_CURSOR,cursor);}if(seen.includes(a.id))continue;remember(a.id);showAlert(a);}}catch(e){console.warn("Odbiór symulacji niedostępny",e);}finally{pollBusy=false;}}
-async function toggleReceiver(){if(receiving){receiving=false;localStorage.setItem(R_ACTIVE,"0");localStorage.setItem(R_CURSOR,new Date().toISOString());syncReceiver();return;}if(receiverName){receiving=true;localStorage.setItem(R_ACTIVE,"1");if(!localStorage.getItem(R_CURSOR))localStorage.setItem(R_CURSOR,new Date().toISOString());await unlockReceiverAudio();syncReceiver();pollAlerts();return;}const button=byId("receiver-toggle"),random=window.crypto&&crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36),name="Genzie-"+random.slice(0,8).toUpperCase(),startedAt=new Date().toISOString();button.disabled=true;try{await unlockReceiverAudio();await sb("devices",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({name,model:"Przeglądarka · "+platformName(),area:"Wszystkie obszary testowe",last_seen_at:startedAt,battery_percent:100,received_count:0,is_simulated:true})});localStorage.setItem(R_NAME,name);localStorage.setItem(R_ACTIVE,"1");localStorage.setItem(R_CURSOR,startedAt);receiverName=name;receiving=true;syncReceiver();pollAlerts();}catch(e){console.warn(e);byId("receiver-status").textContent="Nie udało się dołączyć. Sprawdź połączenie."; }finally{button.disabled=false;}}
-byId("receiver-toggle").addEventListener("click",toggleReceiver);byId("incoming-close").addEventListener("click",()=>{const box=byId("test-incoming");box.hidden=true;box.removeAttribute("data-type");});
-syncReceiver();if(receiving){localStorage.setItem(R_CURSOR,new Date().toISOString());unlockReceiverAudio();pollAlerts();}document.addEventListener("pointerdown",()=>{if(receiving)unlockReceiverAudio();},{once:true});setInterval(pollAlerts,6000);
+function showAlert(alert){const type=["notification","signal","fullscreen"].includes(alert.alert_type)?alert.alert_type:"notification",box=byId("test-incoming");box.dataset.type=type;byId("incoming-category").textContent="SYMULACJA CELL BROADCAST · "+alert.category+" · "+(type==="fullscreen"?"PEŁNY EKRAN + SYGNAŁ":type==="signal"?"SYGNAŁ + POWIADOMIENIE":"POWIADOMIENIE");byId("incoming-title").textContent=alert.title;byId("incoming-message").textContent=alert.message;byId("incoming-area").textContent="Wszystkie obszary testowe";box.hidden=false;beep(type);}
+async function pollAlerts(){if(pollBusy||!alertCursor)return;pollBusy=true;try{const path="broadcasts?select=id,title,category,message,area,severity,alert_type,created_at&simulation=eq.true&created_at=gt."+encodeURIComponent(alertCursor)+"&order=created_at.asc&limit=30",alerts=await(await sb(path)).json();for(const alert of alerts){if(seenAlerts.has(alert.id))continue;seenAlerts.add(alert.id);if(Date.parse(alert.created_at)>Date.parse(alertCursor))alertCursor=alert.created_at;showAlert(alert);}}catch(e){console.warn("Odbiór alertu testowego niedostępny",e);}finally{pollBusy=false;}}
+async function startAlertReceiver(){try{const rows=await(await sb("broadcasts?select=id,created_at&simulation=eq.true&order=created_at.desc&limit=1")).json();alertCursor=rows.length?rows[0].created_at:new Date().toISOString();}catch(e){alertCursor=new Date().toISOString();console.warn("Nie udało się połączyć z symulatorem",e);}pollAlerts();setInterval(pollAlerts,3000);}
+byId("incoming-close").addEventListener("click",()=>{const box=byId("test-incoming");box.hidden=true;box.removeAttribute("data-type");});
+document.addEventListener("pointerdown",()=>unlockAlertAudio());
+startAlertReceiver();
 </script>
 </body>
 </html>
