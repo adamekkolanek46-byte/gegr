@@ -48,12 +48,17 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
 #feed{margin-top:1rem}#feed article{padding:1rem 0;border-top:1px solid var(--rule);overflow-wrap:anywhere}#feed time{margin-left:.8rem;font-size:.8rem}#feed p{white-space:pre-wrap;margin:.35rem 0}
 @media(max-width:700px){.board{grid-template-columns:1fr}header nav{flex-wrap:wrap;justify-content:end}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-.board h1{font-size:clamp(3rem,7vw,6rem)}details{margin:1.4rem 0;border-top:1px solid var(--rule);padding:1rem 0}summary{font-weight:bold;cursor:pointer}details form{margin:1rem 0}#issued{display:block;font-family:var(--mono);overflow-wrap:anywhere}#people{padding:0;list-style:none}#people li{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.5rem 0}#people button{font-size:.85rem}</style>
+.board h1{font-size:clamp(3rem,7vw,6rem)}details{margin:1.4rem 0;border-top:1px solid var(--rule);padding:1rem 0}summary{font-weight:bold;cursor:pointer}details form{margin:1rem 0}#issued{display:block;font-family:var(--mono);overflow-wrap:anywhere}#people{padding:0;list-style:none}#people li{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.5rem 0}#people button{font-size:.85rem}#qr-login{margin-top:1rem}#scanner{border-top:1px solid var(--rule);margin:.8rem 0;padding:.8rem 0}#scanner video{width:100%;max-height:300px;background:#111}#scanner label{display:block;margin:.8rem 0}#scanner input{max-width:100%}#qrbox img{width:auto;height:auto;max-width:100%}</style>
 </head>
 <body>
 <header class="shell"><a class="logo" href="./" aria-label="Grupa Genzie">gg<b>.</b></a><nav aria-label="Menu"><a href="./#tablica">← Wiadomości na głównej</a></nav></header>
 <main class="shell board" id="tablica"><div><h1>Panel ekipy</h1><p>Nowe wpisy pojawiają się publicznie na stronie głównej.</p></div>
 <div><form id="signin"><label>Twój kod dostępu<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,12}" maxlength="12" autocomplete="current-password" required></label><button>Zaloguj się</button><small>Kod otrzymasz od administratora. Twój pseudonim jest już do niego przypisany.</small></form>
+<section id="qr-login"><button id="scan-open" type="button">Zaloguj kodem QR</button>
+<div id="scanner" hidden><p>Na zalogowanym urządzeniu wybierz „Pokaż QR”. Tutaj zeskanuj kod lub wybierz jego zdjęcie.</p>
+<video id="camera" autoplay muted playsinline hidden></video>
+<label>Zdjęcie kodu QR <input type="file" id="qr-file" accept="image/*"></label>
+<button type="button" id="scan-close">Zamknij skaner</button></div></section>
 <div id="members" hidden><div class="account"><strong id="identity"></strong><button id="pair">Pokaż QR</button><button id="leave">Wyloguj</button></div><div id="qrbox"></div><details id="admin" hidden><summary>Kody ekipy</summary><form id="issue"><label>Pseudonim osoby<input id="newnick" maxlength="24" required></label><button>Wygeneruj kod</button></form><output id="issued" aria-live="polite"></output><ul id="people"></ul></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><div id="feed"></div></div><p id="board-status" role="status"></p></div></main><script src="./qr-code.js"></script>
 <script>
 (() => {
@@ -64,6 +69,8 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
   const errors = {denied:'Tylko dla administratora.',taken:'Ten pseudonim jest już używany.',bad_code:'Niepoprawny kod.', limited:'Zbyt wiele prób. Spróbuj za 15 minut.', bad_qr:'Kod QR wygasł lub został już użyty.', invalid:'Sprawdź wpisane dane.', slow:'Odczekaj trzy sekundy przed następnym wpisem.', expired:'Sesja wygasła. Zaloguj się ponownie.'};
   function status(message) { el('board-status').textContent = message; }
   function switchSession(token) {
+    stopScanner();
+    el('qr-login').hidden = !!token;
     session = token;
     if (token) localStorage.setItem(sessionKey,token); else localStorage.removeItem(sessionKey);
     el('signin').hidden = !!token;
@@ -148,7 +155,7 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
     const qr = qrcode(0,'M');
     qr.addData(url.href);
     qr.make();
-    const img = new Image(224,224);
+    const img = new Image();
     img.alt='Jednorazowy kod logowania';
     img.src=qr.createDataURL(6,24);
     el('qrbox').replaceChildren(img,'Zeskanuj aparatem telefonu w ciągu 2 minut.');
@@ -189,6 +196,93 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
     el('newnick').value = '';
     await listPeople();
   });
+  let generation = 0, stream, timer, decoder;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d',{willReadFrequently:true});
+  function stopScanner() {
+    generation++;
+    clearTimeout(timer);
+    stream?.getTracks().forEach(track=>track.stop());
+    stream = null;
+    el('camera').srcObject=null;
+    el('camera').hidden=true;
+    el('scanner').hidden=true;
+    el('qr-file').value='';
+  }
+  function loadDecoder() {
+    if (!decoder) decoder=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='./jsqr.js';
+      script.onload=()=>resolve(window.jsQR);
+      script.onerror=()=>{decoder=null;reject(Error('Nie udało się wczytać skanera. Spróbuj ponownie.'));};
+      document.head.append(script);
+    });
+    return decoder;
+  }
+  function decodeFrame(source,width,height,read) {
+    const scale=Math.min(1,960/Math.max(width,height));
+    canvas.width=Math.max(1,Math.round(width*scale));
+    canvas.height=Math.max(1,Math.round(height*scale));
+    ctx.drawImage(source,0,0,canvas.width,canvas.height);
+    const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+    return read(pixels.data,pixels.width,pixels.height)?.data;
+  }
+  async function useScan(raw) {
+    let url;
+    try { url=new URL(raw); } catch {}
+    const ticket=url && new URLSearchParams(url.hash.slice(1)).get('dolacz');
+    if (url?.origin!==location.origin || !/^[0-9a-f]{48}$/.test(ticket||'')) throw Error('To nie jest kod logowania Genzie. Wybierz „Pokaż QR” w panelu.');
+    stopScanner();
+    status('Logowanie…');
+    await enter('redeem',ticket,'');
+  }
+  el('scan-close').onclick=()=>{stopScanner();status('');};
+  addEventListener('pagehide',stopScanner);
+  el('scan-open').onclick=async ()=>{
+    stopScanner();
+    const id=generation;
+    el('scanner').hidden=false;
+    status('Zezwól na użycie aparatu lub wybierz zdjęcie kodu.');
+    try {
+      const read=await loadDecoder();
+      if(id!==generation)return;
+      const camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+      if(id!==generation){camera.getTracks().forEach(track=>track.stop());return;}
+      stream=camera;
+      const video=el('camera');
+      video.srcObject=stream;
+      video.hidden=false;
+      await video.play();
+      if(id!==generation)return;
+      status('Skieruj aparat na kod QR.');
+      async function tick(){
+        if(id!==generation)return;
+        try {
+          const raw=video.readyState>=2 && decodeFrame(video,video.videoWidth,video.videoHeight,read);
+          if(raw){await useScan(raw);return;}
+        } catch(error){failure(error);}
+        if(id===generation)timer=setTimeout(tick,240);
+      }
+      tick();
+    } catch { if(id===generation){stopScanner();el('scanner').hidden=false;status('Aparat jest niedostępny. Wybierz zdjęcie kodu QR.');} }
+  };
+  el('qr-file').onchange=async e=>{
+    const file=e.target.files[0];
+    if(!file)return;
+    stopScanner();
+    el('scanner').hidden=false;
+    const id=generation, src=URL.createObjectURL(file);
+    try {
+      const image=new Image();
+      image.src=src;
+      await image.decode();
+      const read=await loadDecoder();
+      if(id!==generation)return;
+      const raw=decodeFrame(image,image.naturalWidth,image.naturalHeight,read);
+      if(!raw)throw Error('Nie znaleziono QR. Wybierz wyraźne zdjęcie całego kodu.');
+      await useScan(raw);
+    } catch(error){failure(error);} finally { URL.revokeObjectURL(src); }
+  };
   switchSession(session);
   const ticket = new URLSearchParams(location.hash.slice(1)).get('dolacz');
   if (ticket) {
