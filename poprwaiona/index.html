@@ -44,10 +44,17 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
 .board input,.board textarea,.board button{font:inherit;padding:.7rem .9rem;border-radius:4px;border:1px solid var(--ink)}
 .board textarea{resize:vertical}.board button{background:var(--ink);color:white;cursor:pointer}.board button:disabled{opacity:.65}
 .account{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin-bottom:1rem}.account button{background:transparent;color:var(--ink);font-size:.9rem}
-#qrbox img{display:block;max-width:100%;height:auto;image-rendering:pixelated}#qrbox:not(:empty){margin:1rem 0}
 #feed{margin-top:1rem}#feed article{padding:1rem 0;border-top:1px solid var(--rule);overflow-wrap:anywhere}#feed time{margin-left:.8rem;font-size:.8rem}#feed p{white-space:pre-wrap;margin:.35rem 0}
 @media(max-width:700px){.board{grid-template-columns:1fr}header nav{flex-wrap:wrap;justify-content:end}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+#tablica.board{display:block}
+#tablica #feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(1rem,4vw,4rem);margin-top:2rem}
+#tablica #feed article:nth-child(-n+3){grid-column:1}
+#tablica #feed article:nth-child(n+4){grid-column:2}
+#tablica #feed article:nth-child(3n+1){grid-row:1}
+#tablica #feed article:nth-child(3n+2){grid-row:2}
+#tablica #feed article:nth-child(3n){grid-row:3}
+#tablica #feed time{display:block;margin:.25rem 0;font-size:.8rem}
 </style>
 </head>
 <body>
@@ -71,7 +78,7 @@ async function loadPosts() {
     });
     if (!response.ok) throw Error();
     const {posts} = await response.json();
-    const rows = posts.map(post=>{
+    const rows = posts.slice(0,6).map(post=>{
       const row = document.createElement('article'), who = document.createElement('strong'), when = document.createElement('time'), body = document.createElement('p');
       who.textContent=post.nickname;
       when.dateTime=post.posted;
@@ -83,6 +90,5 @@ async function loadPosts() {
     feed.replaceChildren(...(rows.length ? rows : ['Jeszcze nie ma publicznych wpisów.']));
   } catch { if (!feed.querySelector('article')) feed.textContent='Nie udało się pobrać wiadomości. Ponawiam za chwilę.'; }
 }
-if (location.hash.startsWith('#dolacz=')) location.replace('./panel.html'+location.hash);
-else { loadPosts(); setInterval(()=>{if (!document.hidden) loadPosts();},15000); }
+loadPosts(); setInterval(()=>{if (!document.hidden) loadPosts();},15000);
 </script></body></html>
