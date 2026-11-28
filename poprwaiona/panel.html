@@ -47,7 +47,8 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
 #feed{margin-top:1rem}#feed article{padding:1rem 0;border-top:1px solid var(--rule);overflow-wrap:anywhere}#feed time{margin-left:.8rem;font-size:.8rem}#feed p{white-space:pre-wrap;margin:.35rem 0}
 @media(max-width:700px){.board{grid-template-columns:1fr}header nav{flex-wrap:wrap;justify-content:end}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-.board h1{font-size:clamp(3rem,7vw,6rem)}details{margin:1.4rem 0;border-top:1px solid var(--rule);padding:1rem 0}summary{font-weight:bold;cursor:pointer}details form{margin:1rem 0}#issued{display:block;font-family:var(--mono);overflow-wrap:anywhere}#people{padding:0;list-style:none}#people li{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.5rem 0}#people button{font-size:.85rem}#directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem;margin:1rem 0}.profile{border:1px solid var(--rule);border-top:4px solid var(--accent);background:#fffdf7;padding:1rem;overflow-wrap:anywhere}.profile b{display:grid;place-items:center;background:var(--accent);color:white;width:38px;height:38px;border-radius:50%;margin-bottom:.5rem}.profile p{white-space:pre-wrap}#edit select{padding:.6rem;font:inherit}</style>
+.board h1{font-size:clamp(3rem,7vw,6rem)}details{margin:1.4rem 0;border-top:1px solid var(--rule);padding:1rem 0}summary{font-weight:bold;cursor:pointer}details form{margin:1rem 0}#issued{display:block;font-family:var(--mono);overflow-wrap:anywhere}#people{padding:0;list-style:none}#people li{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.5rem 0}#people button{font-size:.85rem}#directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem;margin:1rem 0}.profile{border:1px solid var(--rule);border-top:4px solid var(--accent);background:#fffdf7;padding:1rem;overflow-wrap:anywhere}.profile b{display:grid;place-items:center;background:var(--accent);color:white;width:38px;height:38px;border-radius:50%;margin-bottom:.5rem}.profile p{white-space:pre-wrap}#edit select{padding:.6rem;font:inherit}.login-progress{max-width:360px;width:calc(100% - 40px);padding:32px;text-align:center;border:1px solid #8999a9;border-radius:8px;background:#faf9f3;color:#18334c;box-shadow:0 12px 48px #0004}.login-progress::backdrop{background:#15223799;backdrop-filter:blur(3px)}.login-progress h2{font-size:23px}.login-spinner{display:inline-block;width:36px;height:36px;border:4px solid #d1d8df;border-top-color:#3a6ca1;border-radius:50%;animation:login-spin .8s linear infinite}@keyframes login-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.login-spinner{animation:none}}
+</style>
 </head>
 <body>
 <header class="shell"><a class="logo" href="./" aria-label="Grupa Genzie">gg<b>.</b></a><nav aria-label="Menu"><a href="./#tablica">← Wiadomości na głównej</a><a href="./admin.html">Administracja</a></nav></header>
@@ -57,19 +58,8 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
 <div id="members" hidden><div class="account"><strong id="identity"></strong><button id="leave">Wyloguj</button></div><details id="profiles"><summary>Profile ekipy</summary><div id="directory"></div><form id="edit"><label>Twój opis<textarea id="bio" maxlength="150" rows="2"></textarea></label><label>Kolor profilu<select id="color"><option>granat</option><option>las</option><option>wino</option><option>śliwka</option></select></label><button>Zapisz profil</button></form></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><div id="feed"></div></div><p id="board-status" role="status"></p></div></main>
 <script>
 function showSuspension(until) {
-  if (document.getElementById('suspension-wait')) return;
   sessionStorage.setItem('genzie.until',until);
-  const screen=document.createElement('main');
-  screen.id='suspension-wait';
-  screen.setAttribute('role','status');
-  screen.style.cssText='max-width:32rem;margin:20vh auto;padding:2rem;font:16px Tahoma,sans-serif;border:1px solid #62778d;background:#ece9d8;color:#15344b';
-  const title=document.createElement('h2'),progress=document.createElement('progress');
-  title.textContent='Ładowanie statusu konta…';
-  progress.max=10;progress.value=0;
-  screen.append(title,progress);document.body.replaceChildren(screen);
-  const start=Date.now();
-  const timer=setInterval(()=>{progress.value=(Date.now()-start)/1000;},200);
-  setTimeout(()=>{clearInterval(timer);location.replace('./zawieszenie.html');},10000);
+  location.replace('./zawieszenie.html');
 }
 
 (() => {
@@ -77,6 +67,7 @@ function showSuspension(until) {
   const sessionKey = 'genzie.board.session';
   let session = localStorage.getItem(sessionKey) || '';
   let draft;
+  let signingIn=false;
   const errors = {denied:'Tylko dla administratora.',taken:'Ten pseudonim jest już używany.',bad_code:'Niepoprawny kod.', limited:'Zbyt wiele prób. Spróbuj za 15 minut.', invalid:'Sprawdź wpisane dane.', slow:'Odczekaj trzy sekundy przed następnym wpisem.', expired:'Sesja wygasła. Zaloguj się ponownie.'};
   function status(message) { el('board-status').textContent = message; }
   function switchSession(token) {
@@ -90,7 +81,7 @@ function showSuspension(until) {
     el('profiles').open = false;
     draft = null;
   }
-  async function api(op,credential,input_text='',request_id=null) {
+  async function api(op,credential,input_text='',request_id=null,deferSuspension=false) {
     const response = await fetch('https://hldahabandnjzgympxlf.supabase.co/rest/v1/rpc/genzie_board',{
       method:'POST',cache:'no-store',
       headers:{apikey:'sb_publishable_R7nCOfJydmt6Qw6pet9KMA_TE0KJo3I','Content-Type':'application/json'},
@@ -98,7 +89,7 @@ function showSuspension(until) {
     });
     if (!response.ok) throw Error('Tablica jest chwilowo niedostępna.');
     const data = await response.json();
-    if (data.error==='suspended') {showSuspension(data.until);throw Error('Konto zawieszone.');}
+    if (data.error==='suspended') {if(deferSuspension)return data;showSuspension(data.until);throw Error('Konto zawieszone.');}
     if (data.error) {
       if (data.error==='expired' && credential===session) switchSession('');
       throw Error(errors[data.error] || 'Spróbuj ponownie.');
@@ -127,13 +118,37 @@ function showSuspension(until) {
     });
     el('feed').replaceChildren(...(posts.length ? posts : ['Jeszcze tu pusto. Dodaj pierwszy wpis.']));
   }
+  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   async function enter(op,code,name) {
-    const data = await api(op,code,name);
-    switchSession(data.session);
-    el('identity').textContent = data.nickname;
-    el('pin').value = '';
-    status('');
-    await refresh();
+    if(signingIn)return;
+    signingIn=true;
+    const screen=document.createElement('dialog'),title=document.createElement('h2'),spinner=document.createElement('span'),hint=document.createElement('p');
+    screen.className='login-progress';
+    title.id='login-progress-title';title.textContent='Logowanie…';
+    screen.setAttribute('aria-labelledby',title.id);
+    spinner.className='login-spinner';spinner.setAttribute('aria-hidden','true');
+    hint.setAttribute('role','status');hint.textContent='Łączenie z kontem';
+    screen.append(spinner,title,hint);document.body.append(screen);
+    screen.addEventListener('cancel',e=>e.preventDefault());screen.showModal();
+    const settle=promise=>promise.then(value=>({value}),error=>({error}));
+    try{
+      const [login]=await Promise.all([settle(op==='resume'?Promise.resolve({session:code}):api(op,code,name)),pause(3000)]);
+      if(login.error)throw login.error;
+      const token=login.value.session;
+      title.textContent='Sprawdzanie konta…';hint.textContent='Trwa przygotowywanie panelu';
+      const [check]=await Promise.all([settle(api('list',token,'',null,true)),pause(5000)]);
+      if(check.error)throw check.error;
+      if(check.value.error==='suspended'){
+        session=token;localStorage.setItem(sessionKey,token);
+        showSuspension(check.value.until);return;
+      }
+      switchSession(token);
+      el('identity').textContent=check.value.nickname;
+      el('pin').value='';status('');
+      await refresh();
+    }finally{
+      screen.close();screen.remove();signingIn=false;
+    }
   }
   function bind(id,event,run) {
     el(id).addEventListener(event,async e=>{
@@ -183,8 +198,9 @@ function showSuspension(until) {
     await loadProfiles();
     status('Zapisano profil.');
   });
-  switchSession(session);
-  refresh().catch(failure);
-  setInterval(()=>{ if (!document.hidden && el('board-status')) refresh().catch(failure); },15000);
+  const savedSession=session;
+  el('signin').hidden=false;el('members').hidden=true;
+  if(savedSession)enter('resume',savedSession,'').catch(failure);
+  setInterval(()=>{ if (!signingIn && !document.hidden && el('board-status')) refresh().catch(failure); },15000);
 })();
 </script></body></html>
