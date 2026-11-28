@@ -114,28 +114,17 @@
     .move-link{display:inline-flex;align-items:center;justify-content:center;gap:20px;flex-shrink:0;padding:20px 26px;background:#fff7df;color:#29274b;border-radius:12px;font-size:20px;font-weight:bold;min-height:64px}
     .move-link:hover{background:white}
     .hero{min-height:38svh}
-    [data-moved]{cursor:pointer}
-    .social[data-moved]{filter:saturate(.35);position:relative}
-    .social[data-moved]::after{content:"Przeniesiono";display:block;margin-top:14px;font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.09em;color:#655e69}
-    .photos [data-moved]{filter:saturate(.3)}
-    [data-moved]:focus-visible{outline:3px solid #8065ad;outline-offset:5px}
-    #moved-notice{position:fixed;z-index:50;right:22px;bottom:88px;width:min(390px,calc(100vw - 32px));padding:24px 48px 24px 24px;border:1px solid #d5ccd9;border-radius:18px;background:white;box-shadow:0 12px 45px #29213b33}
-    #moved-notice[hidden]{display:none}
-    #moved-notice p{margin:0 0 16px;line-height:1.5;font-weight:bold}
-    #moved-notice a{display:inline-block;color:#63377d;text-decoration:underline;text-underline-offset:4px;font-weight:bold}
-    #moved-close{position:absolute;right:10px;top:8px;border:0;background:transparent;color:#655e69;font:26px Arial;cursor:pointer;padding:7px}
-    @media(max-width:700px){.move-banner{flex-direction:column;align-items:stretch;gap:22px}.move-link{font-size:18px}.move-banner h2{max-width:none}.hero{min-height:28svh}#moved-notice{right:16px}}
 
   </style>
 </head>
 <body>
   <header class="wrap">
-    <a class="brand" href="test.html">grupa genzie<span style="color:#ef6686">.</span></a>
-    <nav aria-label="Nawigacja główna"><a href="#info">Info</a><a href="#social">Kontakt</a><a href="#galeria">Galeria</a></nav>
+    <a class="brand" href="/poprwaiona/">grupa genzie<span style="color:#ef6686">.</span></a>
+    <nav aria-label="Nawigacja główna"><a href="/poprwaiona/#start">Info</a><a href="/poprwaiona/#kontakt">Kontakt</a><a href="/poprwaiona/#album">Galeria</a></nav>
   </header>
   <main>
   <section class="move-banner wrap" aria-labelledby="move-heading">
-    <div><p class="eyebrow">Nowy adres naszej strony</p><h2 id="move-heading">Przenieśliśmy się.<br>Wpadaj na nową stronę.</h2><p>Tutaj zostaje podgląd starej wersji. Galerię, kontakt i panel ekipy znajdziesz na nowej stronie.</p></div>
+    <div><p class="eyebrow">Nowy adres naszej strony</p><h2 id="move-heading">Przenieśliśmy się.<br>Wpadaj na nową stronę.</h2><p>Wybierz dowolną sekcję — otworzymy ją w nowej wersji strony.</p></div>
     <a class="move-link" href="/poprwaiona/">Otwórz nową stronę <span aria-hidden="true">↗</span></a>
   </section>
   <section class="hero" aria-label="grupa genzie">
@@ -152,74 +141,31 @@
     <section class="section" id="social">
       <p class="eyebrow">ho no tu</p><h2>Znajdziesz nas tutaj.</h2>
       <div class="socials">
-        <a class="social ig" href="https://www.instagram.com/melanz.onlinemess/" target="_blank" rel="noopener noreferrer"><strong>Instagram ↗</strong><span>@melanz.onlinemess</span></a>
-        <a class="social mess" href="https://m.me/cm/AbYsL553GKy5k9QW/" target="_blank" rel="noopener noreferrer"><strong>Messenger ↗</strong><span>Dołącz do grupy</span></a>
-        <a class="social tt" href="https://www.tiktok.com/@melanz.onlinemess" target="_blank" rel="noopener noreferrer"><strong>TikTok ↗</strong><span>@melanz.onlinemess</span></a>
+        <a class="social ig" href="/poprwaiona/#kontakt"><strong>Instagram ↗</strong><span>@melanz.onlinemess</span></a>
+        <a class="social mess" href="/poprwaiona/#kontakt"><strong>Messenger ↗</strong><span>Dołącz do grupy</span></a>
+        <a class="social tt" href="/poprwaiona/#kontakt"><strong>TikTok ↗</strong><span>@melanz.onlinemess</span></a>
       </div>
     </section>
     <section class="section" id="galeria">
-      <div class="section-head"><div><p class="eyebrow">Nasze chwile</p><h2>Galeria wspomnień.</h2></div><a class="gallery-link" href="gallery.html">Zobacz całą galerię ↗</a></div>
+      <div class="section-head"><div><p class="eyebrow">Nasze chwile</p><h2>Galeria wspomnień.</h2></div><a class="gallery-link" href="/poprwaiona/#album">Zobacz całą galerię ↗</a></div>
       <div class="photos" id="photoPreview"></div>
       <p id="previewEmpty" class="copy">Nowe zdjęcia pojawią się jak zachce mi sie je dodać</p>
     </section>
   </div>
   </main>
-  <footer class="wrap"><span>grupa genzie</span><a href="#info">Klałi czy klocki tetris?↑</a></footer>
+  <footer class="wrap"><span>grupa genzie</span><a href="/poprwaiona/#start">Klałi czy klocki tetris?↑</a></footer>
 <script src="halloween/media.js"></script>
 <script>
 const preview = document.getElementById("photoPreview");
 const photos = (window.GENZIE_MEDIA || []).filter(item=>item.type==="photo").sort((a,b)=>b.takenAt.localeCompare(a.takenAt));
 document.getElementById("previewEmpty").hidden = photos.length > 0;
 photos.slice(0,3).forEach((src,i) => {
- const link=document.createElement("a"); link.href="gallery.html";
+ const link=document.createElement("a"); link.href="/poprwaiona/#album";
  const img=document.createElement("img"); img.src=src.thumbnail; img.alt=src.title; img.loading="lazy";
  link.append(img); preview.append(link);
 });
 </script>
 <a class="new-page-bubble" href="/poprwaiona/" aria-label="Otwórz poprawioną wersję strony"><i aria-hidden="true"></i>Nowa wersja strony <span aria-hidden="true">↗</span></a>
-<aside id="moved-notice" hidden aria-label="Panel przeniesiony">
-  <button id="moved-close" type="button" aria-label="Zamknij komunikat">×</button>
-  <p role="status" id="moved-message"></p>
-  <a href="/poprwaiona/">Przejdź do nowej strony →</a>
-</aside>
-<script>
-(()=>{
-  const notice=document.getElementById('moved-notice');
-  const message=document.getElementById('moved-message');
-  let trigger=null;
-  const links=document.querySelectorAll('header nav a, main .intro, main .social, main .gallery-link, main .photos a, footer a');
-  for(const element of links){
-    element.removeAttribute('href');
-    element.removeAttribute('target');
-    element.removeAttribute('rel');
-    element.setAttribute('role','button');
-    element.setAttribute('tabindex','0');
-    element.setAttribute('data-moved','');
-    element.setAttribute('aria-controls','moved-notice');
-    element.setAttribute('aria-expanded','false');
-  }
-  function close(){
-    notice.hidden=true;
-    message.textContent='';
-    if(trigger)trigger.setAttribute('aria-expanded','false');
-  }
-  function show(element){
-    if(trigger)trigger.setAttribute('aria-expanded','false');
-    trigger=element;trigger.setAttribute('aria-expanded','true');
-    notice.hidden=false;
-    message.textContent='Ten panel został przeniesiony do nowej strony.';
-  }
-  document.addEventListener('click',event=>{
-    const element=event.target.closest('[data-moved]');
-    if(element){event.preventDefault();event.stopPropagation();show(element);}
-  },true);
-  document.addEventListener('keydown',event=>{
-    const element=event.target.closest('[data-moved]');
-    if(element&&(event.key==='Enter'||event.key===' ')){event.preventDefault();show(element);}
-    if(event.key==='Escape'&&!notice.hidden){close();trigger?.focus();}
-  });
-  document.getElementById('moved-close').addEventListener('click',()=>{close();trigger?.focus();});
-})();
-</script>
+
 </body>
 </html>
