@@ -1,0 +1,67 @@
+create schema genzie_wall;
+revoke all on schema genzie_wall from public,anon,authenticated;
+create table genzie_wall.gate(id boolean primary key check(id),secret text not null,since timestamptz default now(),tries int default 0);
+insert into genzie_wall.gate(id,secret) values(true,extensions.crypt('__GROUP_CODE__',extensions.gen_salt('bf',10)));
+create table genzie_wall.sessions(key bytea primary key,nick text not null,expires timestamptz not null,ticket bytea unique,valid_until timestamptz,last_post timestamptz);
+create table genzie_wall.posts(id uuid primary key,owner_key bytea not null,nickname text not null,body text not null,posted timestamptz not null default now());
+create index on genzie_wall.posts(posted desc);
+alter table genzie_wall.gate enable row level security;
+alter table genzie_wall.sessions enable row level security;
+alter table genzie_wall.posts enable row level security;
+revoke all on all tables in schema genzie_wall from public,anon,authenticated;
+create function genzie_wall.handle(op text,credential text,input_text text,request_id uuid) returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  k bytea:=extensions.digest(credential,'sha256');
+  s genzie_wall.sessions%rowtype;
+  g genzie_wall.gate%rowtype;
+  val text:=btrim(input_text);
+  token text;
+begin
+  if credential is null or length(credential)>128 or length(input_text)>500 then return '{"error":"invalid"}'; end if;
+  if op in ('login','redeem') then
+    if op='login' then
+      if val is null or length(val) not between 1 and 24 or credential !~ '^[0-9]{7}$' then return '{"error":"invalid"}'; end if;
+      select * into strict g from genzie_wall.gate for update;
+      if g.since<now()-interval '5 minutes' then
+        update genzie_wall.gate set since=now(),tries=0 where id;
+        g.tries:=0;
+      end if;
+      if g.tries>=25 then return '{"error":"limited"}'; end if;
+      if extensions.crypt(credential,g.secret)<>g.secret then
+        update genzie_wall.gate set tries=tries+1 where id;
+        return '{"error":"bad_code"}';
+      end if;
+    else
+      update genzie_wall.sessions set ticket=null,valid_until=null where ticket=k and valid_until>now() and expires>now() returning nick into val;
+      if not found then return '{"error":"bad_qr"}'; end if;
+    end if;
+    delete from genzie_wall.sessions where expires<=now();
+    token:=encode(extensions.gen_random_bytes(32),'hex');
+    insert into genzie_wall.sessions(key,nick,expires) values(extensions.digest(token,'sha256'),val,now()+interval '7 days');
+    return jsonb_build_object('session',token,'nickname',val);
+  end if;
+  select * into s from genzie_wall.sessions where key=k and expires>now() for update;
+  if not found then return '{"error":"expired"}'; end if;
+  case op
+    when 'list' then
+      return jsonb_build_object('nickname',s.nick,'posts',(select coalesce(jsonb_agg(to_jsonb(p) order by posted desc,id desc),'[]'::jsonb) from (select id,nickname,body,posted from genzie_wall.posts order by posted desc,id desc limit 80) p));
+    when 'post' then
+      if val is null or length(val)=0 or request_id is null then return '{"error":"invalid"}'; end if;
+      if exists(select from genzie_wall.posts where id=request_id and owner_key=k) then return '{"ok":true}'; end if;
+      if s.last_post>now()-interval '3 seconds' then return '{"error":"slow"}'; end if;
+      insert into genzie_wall.posts(id,owner_key,nickname,body) values(request_id,k,s.nick,val);
+      update genzie_wall.sessions set last_post=now() where key=k;
+    when 'qr' then
+      token:=encode(extensions.gen_random_bytes(24),'hex');
+      update genzie_wall.sessions set ticket=extensions.digest(token,'sha256'),valid_until=now()+interval '2 minutes' where key=k;
+      return jsonb_build_object('ticket',token);
+    when 'logout' then delete from genzie_wall.sessions where key=k;
+    else return '{"error":"invalid"}';
+  end case;
+  return '{"ok":true}';
+end $$;
+create function public.genzie_board(op text,credential text,input_text text default '',request_id uuid default null) returns jsonb language sql security invoker set search_path='' as $$select genzie_wall.handle(op,credential,input_text,request_id)$$;
+revoke all on function genzie_wall.handle(text,text,text,uuid),public.genzie_board(text,text,text,uuid) from public,anon,authenticated;
+grant usage on schema genzie_wall to anon;
+grant execute on function genzie_wall.handle(text,text,text,uuid),public.genzie_board(text,text,text,uuid) to anon;
+notify pgrst,'reload schema';
