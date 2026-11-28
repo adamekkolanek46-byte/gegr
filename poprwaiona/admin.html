@@ -8,6 +8,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;padding:clamp(8px,4vw,48px);font:14px/1.55 Tahoma,Verdana,sans-serif;color:#142c45;background:repeating-linear-gradient(#cbd9e6 0 2px,#d4dfea 2px 4px)}
 header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px solid #536f92}header{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;background:linear-gradient(#4589d7,#174983 55%,#326399);color:white;border-radius:7px 7px 0 0}header a{color:white;font-weight:bold}.logo{font:italic bold 22px Georgia}main{padding:clamp(14px,4vw,34px);box-shadow:3px 4px 0 #9aabba}.board>div:first-child{border-left:5px solid #426b98;padding-left:13px;margin-bottom:24px}h1{font: bold clamp(23px,5vw,37px) Georgia;margin:0}p{margin:.5rem 0}form,details,.account{background:#fbfaf4;border:1px solid #94a6b5;padding:14px;margin:12px 0}label{display:grid;gap:5px;font-weight:bold}input,textarea{width:100%;padding:8px;border:1px inset #99a2af;font:inherit;background:white}button{margin:8px 4px 0 0;padding:6px 15px;border:1px solid #4f6782;border-radius:3px;background:linear-gradient(white,#d0d8df);box-shadow:inset 1px 1px white;color:#132c45;cursor:pointer;font:inherit}button:active{background:#c5d6e3}a{color:#164887}summary{font-weight:bold;cursor:pointer}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ba740d}#people{padding:0;list-style:none}#people li{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0;align-items:center;justify-content:space-between;border-bottom:1px dotted #99a7b5}#issued{display:block;overflow-wrap:anywhere}#feed article{background:#faf9f0;border-top:1px solid #abb8c4;padding:10px;overflow-wrap:anywhere}time{font-size:12px;margin-left:10px}#feed p{white-space:pre-wrap}[hidden]{display:none!important}
+.key-button{min-width:38px;min-height:32px;display:inline-flex;align-items:center;justify-content:center}.key-button img{image-rendering:pixelated}.member-code{font: bold 18px Consolas,monospace;letter-spacing:2px;padding:6px 10px;border:1px inset #a5a5a5;background:white;user-select:all}.icon-credit{display:block;margin-top:24px;font-size:10px;color:#53647a}
 </style>
 </head>
 <body>
@@ -15,7 +16,7 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
 <main class="shell board" id="tablica"><div><h1>Administracja</h1><p>Zarządzanie dostępem i ogłoszeniami ekipy.</p></div>
 <div><form id="signin"><label>Kod administratora<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" autocomplete="current-password" required></label><button>Zaloguj się</button></form>
 
-<div id="members" hidden><div class="account"><strong id="identity"></strong><button id="leave">Wyloguj</button></div><details id="admin" hidden><summary>Uczestnicy · kody i zawieszenia</summary><form id="issue"><label>Pseudonim osoby<input id="newnick" maxlength="24" required></label><button>Wygeneruj kod</button></form><output id="issued" aria-live="polite"></output><ul id="people"></ul></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><h2>Moderacja wiadomości</h2><div id="feed"></div><div><button id="prev">← Nowsze</button><span id="page"></span><button id="next">Starsze →</button></div></div><p id="board-status" role="status"></p></div></main>
+<div id="members" hidden><div class="account"><strong id="identity"></strong><button id="leave">Wyloguj</button></div><details id="admin" hidden><summary>Uczestnicy · kody i zawieszenia</summary><form id="issue"><label>Pseudonim osoby<input id="newnick" maxlength="24" required></label><button>Wygeneruj kod</button></form><output id="issued" aria-live="polite"></output><ul id="people"></ul></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><h2>Moderacja wiadomości</h2><div id="feed"></div><div><button id="prev">← Nowsze</button><span id="page"></span><button id="next">Starsze →</button></div></div><p id="board-status" role="status"></p></div><small class="icon-credit">Ikona klucza: <a href="http://www.famfamfam.com/lab/icons/silk/">Silk — Mark James</a> · <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a></small></main>
 <script>
 (() => {
   const el = id => document.getElementById(id);
@@ -23,7 +24,7 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
   let session = localStorage.getItem(sessionKey) || '';
   let draft;
   let offset=0;
-  const errors = {denied:'Tylko dla administratora.',taken:'Ten pseudonim jest już używany.',bad_code:'Niepoprawny kod.', limited:'Zbyt wiele prób. Spróbuj za 15 minut.', invalid:'Sprawdź wpisane dane.', slow:'Odczekaj trzy sekundy przed następnym wpisem.', expired:'Sesja wygasła. Zaloguj się ponownie.'};
+  const errors = {code_unavailable:'Kod będzie dostępny po następnym zalogowaniu tej osoby.',denied:'Tylko dla administratora.',taken:'Ten pseudonim jest już używany.',bad_code:'Niepoprawny kod.', limited:'Zbyt wiele prób. Spróbuj za 15 minut.', invalid:'Sprawdź wpisane dane.', slow:'Odczekaj trzy sekundy przed następnym wpisem.', expired:'Sesja wygasła. Zaloguj się ponownie.'};
   function status(message) { el('board-status').textContent = message; }
   function switchSession(token) {
     session = token;
@@ -152,7 +153,25 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
         try{await api('suspend',session,date.toISOString(),person.id);await listPeople();status('Uczestnik zawieszony.');}
         catch(e){failure(e);}finally{suspend.disabled=false;}
       };
-      row.append(info,label,suspend);
+      const key=document.createElement('button'),icon=document.createElement('img'),codeBox=document.createElement('output');
+      key.type='button';key.title='Pokaż kod';key.setAttribute('aria-label','Pokaż kod dla '+person.nick);key.setAttribute('aria-expanded','false');
+      icon.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAABQVBMVEX////jsETKnT7ClTu6kDrjsES3jTm1iznfq0KyiDjIlTnBjjbhrEK/izW7iDW6hjS4gzPRljbMkDPLizLKijLKizLJijLIiDHjsETWfCnWfSnWfynXgSvXgivYhSzakDDdmDLfoTnjqT7jrELjsETjskXqxG/qxXbuxSjuyCjvySvvyTLvzTTwzjjw0ijx0Tnx0T3x1kPyzjzy1jny1kfz1j3z11Dz2E7z2ov010H02EP11Df120j1203121313Un14YL23E7232n24IP24X/25Hv34Yr34oX34on35GX35H735YD35YH35YL35p/368T454n454346ZT46bz56qv565757KH67qz67rD677v774X78bv78bz78r779Mb886D89an89a789c7899X8+N79+MH+/O7+/PD+/PH///7///+nxGyXAAAAGXRSTlMAAnuHkZaYm5yjv8vNz9TY3OXr7e7u7/DyhJAlyAAAALBJREFUGNNjYIACVhUVVgYkwKqSkoIswqqSFBqbqcKBxA8MU1HJUuSCCqikBHoFBasopylARVRivbx8gmIs7FPloQLJAV5eXr4muomSYD4jq5q3gZ2TmU6UND/YRFX1cGNbTyPtKBk+sPqMaFc9a2el+ARZXogLQ8y1TN1EBKTkuMHy6RFWmpYewpwwN0lE6ms4uouywx2tEmdo4yDOhvAFj7+LnxgLkjeZBIWEmZH4ACnpHOtoPcycAAAAAElFTkSuQmCC';icon.alt='';icon.width=16;icon.height=16;
+      key.append(icon);key.className='key-button';
+      codeBox.hidden=true;codeBox.className='member-code';codeBox.setAttribute('aria-live','polite');
+      let hideTimer;
+      const hideCode=()=>{clearTimeout(hideTimer);codeBox.textContent='';codeBox.hidden=true;key.setAttribute('aria-expanded','false');key.title='Pokaż kod';};
+      key.onclick=async()=>{
+        if(!codeBox.hidden){hideCode();return;}
+        key.disabled=true;
+        const token=session;
+        try{
+          const result=await api('show_code',token,'',person.id);
+          if(session!==token || !row.isConnected)return;
+          codeBox.textContent=result.code;codeBox.hidden=false;key.setAttribute('aria-expanded','true');key.title='Ukryj kod';
+          hideTimer=setTimeout(hideCode,30000);
+        }catch(e){failure(e);}finally{key.disabled=false;}
+      };
+      row.append(info,key,codeBox,label,suspend);
       if(suspended){
         const restore=document.createElement('button');restore.textContent='Cofnij zawieszenie';
         restore.onclick=async()=>{restore.disabled=true;try{await api('restore',session,'',person.id);await listPeople();status('Dostęp przywrócony.');}catch(e){failure(e);}finally{restore.disabled=false;}};
@@ -167,7 +186,7 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
   bind('issue','submit',async ()=>{
     const nick = el('newnick').value.trim();
     const result = await api('issue',session,nick);
-    el('issued').textContent = nick+' · '+result.code+' — skopiuj ten kod teraz.';
+    el('issued').textContent = nick+' · '+result.code;
     el('newnick').value = '';
     await listPeople();
   });
