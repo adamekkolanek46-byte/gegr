@@ -48,9 +48,11 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
 @media(max-width:700px){.board{grid-template-columns:1fr}header nav{flex-wrap:wrap;justify-content:end}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .board h1{font-size:clamp(3rem,7vw,6rem)}details{margin:1.4rem 0;border-top:1px solid var(--rule);padding:1rem 0}summary{font-weight:bold;cursor:pointer}details form{margin:1rem 0}#issued{display:block;font-family:var(--mono);overflow-wrap:anywhere}#people{padding:0;list-style:none}#people li{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.5rem 0}#people button{font-size:.85rem}#directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem;margin:1rem 0}.profile{border:1px solid var(--rule);border-top:4px solid var(--accent);background:#fffdf7;padding:1rem;overflow-wrap:anywhere}.profile b{display:grid;place-items:center;background:var(--accent);color:white;width:38px;height:38px;border-radius:50%;margin-bottom:.5rem}.profile p{white-space:pre-wrap}#edit select{padding:.6rem;font:inherit}.login-progress{max-width:360px;width:calc(100% - 40px);padding:32px;text-align:center;border:1px solid #8999a9;border-radius:8px;background:#faf9f3;color:#18334c;box-shadow:0 12px 48px #0004}.login-progress::backdrop{background:#15223799;backdrop-filter:blur(3px)}.login-progress h2{font-size:23px}.login-spinner{display:inline-block;width:36px;height:36px;border:4px solid #d1d8df;border-top-color:#3a6ca1;border-radius:50%;animation:login-spin .8s linear infinite}@keyframes login-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.login-spinner{animation:none}}
+#suspension-banner{padding:12px 5%;background:#fff0cc;color:#713e16;border-bottom:1px solid #dfb66b;font:15px/1.5 Arial,sans-serif}#suspension-banner[hidden]{display:none}#suspension-banner a{margin-left:10px;text-decoration:underline;font-weight:bold}
 </style>
 </head>
 <body>
+<aside id="suspension-banner" hidden role="status"><strong>Jesteś zablokowany.</strong> <a href="./zawieszenie.html?v=3">Sprawdź powód →</a></aside>
 <header class="shell"><a class="logo" href="./" aria-label="Grupa Genzie">gg<b>.</b></a><nav aria-label="Menu"><a href="./#tablica">← Wiadomości na głównej</a><a href="./admin.html">Administracja</a></nav></header>
 <main class="shell board" id="tablica"><div><h1>Panel ekipy</h1><p>Nowe wpisy pojawiają się publicznie na stronie głównej.</p></div>
 <div><form id="signin"><label>Twój kod dostępu<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,12}" maxlength="12" autocomplete="current-password" required></label><button>Zaloguj się</button><small>Kod otrzymasz od administratora. Twój pseudonim jest już do niego przypisany.</small></form>
@@ -59,7 +61,7 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
 <script>
 function showSuspension(until) {
   sessionStorage.setItem('genzie.until',until);
-  location.replace('./zawieszenie.html');
+  document.getElementById('suspension-banner').hidden=false;
 }
 
 (() => {
@@ -68,10 +70,19 @@ function showSuspension(until) {
   let session = localStorage.getItem(sessionKey) || '';
   let draft;
   let signingIn=false;
+  let blocked=false;
+  function setBlocked(value,until){
+    blocked=value;
+    el('suspension-banner').hidden=!value;
+    for(const form of ['compose','edit'])for(const control of el(form).querySelectorAll('input,textarea,select,button'))control.disabled=value;
+    el('profiles').hidden=value;
+    if(value)showSuspension(until);else sessionStorage.removeItem('genzie.until');
+  }
   const errors = {denied:'Tylko dla administratora.',taken:'Ten pseudonim jest już używany.',bad_code:'Niepoprawny kod.', limited:'Zbyt wiele prób. Spróbuj za 15 minut.', invalid:'Sprawdź wpisane dane.', slow:'Odczekaj trzy sekundy przed następnym wpisem.', expired:'Sesja wygasła. Zaloguj się ponownie.'};
   function status(message) { el('board-status').textContent = message; }
   function switchSession(token) {
     session = token;
+    setBlocked(false);
     if (token) localStorage.setItem(sessionKey,token); else localStorage.removeItem(sessionKey);
     el('signin').hidden = !!token;
     el('members').hidden = !token;
@@ -89,7 +100,7 @@ function showSuspension(until) {
     });
     if (!response.ok) throw Error('Tablica jest chwilowo niedostępna.');
     const data = await response.json();
-    if (data.error==='suspended') {if(deferSuspension)return data;showSuspension(data.until);throw Error('Konto zawieszone.');}
+    if (data.error==='suspended') {if(deferSuspension)return data;setBlocked(true,data.until);throw Error('Konto zawieszone.');}
     if (data.error) {
       if (data.error==='expired' && credential===session) switchSession('');
       throw Error(errors[data.error] || 'Spróbuj ponownie.');
@@ -100,11 +111,20 @@ function showSuspension(until) {
   async function refresh() {
     const token = session;
     if (!token) return;
-    const data = await api('list',token);
-    if (session!==token) return;
-    el('identity').textContent = data.nickname;
-
-    const posts = data.posts.map(post => {
+    const data=await api('list',token,'',null,true);
+    if(session!==token)return;
+    if(data.error==='suspended'){
+      setBlocked(true,data.until);
+      const feed=await api('feed','');
+      if(session===token)renderPosts(feed.posts);
+      return;
+    }
+    setBlocked(false);
+    el('identity').textContent=data.nickname;
+    renderPosts(data.posts);
+  }
+  function renderPosts(items){
+    const posts = items.map(post => {
       const row = document.createElement('article');
       const name = document.createElement('strong');
       const time = document.createElement('time');
@@ -122,33 +142,36 @@ function showSuspension(until) {
   async function enter(op,code,name) {
     if(signingIn)return;
     signingIn=true;
+    const started=performance.now();
     const screen=document.createElement('dialog'),title=document.createElement('h2'),spinner=document.createElement('span'),hint=document.createElement('p');
-    screen.className='login-progress';
-    title.id='login-progress-title';title.textContent='Logowanie…';
+    screen.className='login-progress';title.id='login-progress-title';title.textContent='Logowanie…';
     screen.setAttribute('aria-labelledby',title.id);
     spinner.className='login-spinner';spinner.setAttribute('aria-hidden','true');
-    hint.setAttribute('role','status');hint.textContent='Łączenie z kontem';
+    hint.setAttribute('role','status');hint.textContent='Etap 1 z 2';
     screen.append(spinner,title,hint);document.body.append(screen);
     screen.addEventListener('cancel',e=>e.preventDefault());screen.showModal();
-    const settle=promise=>promise.then(value=>({value}),error=>({error}));
+    // Requests run during the animation, never after its two stages.
+    const work=(async()=>{
+      const login=await api(op,code,name);
+      const check=await api('list',login.session,'',null,true);
+      return {login,check};
+    })().then(value=>({value}),error=>({error}));
     try{
-      const [login]=await Promise.all([settle(op==='resume'?Promise.resolve({session:code}):api(op,code,name)),pause(3000)]);
-      if(login.error)throw login.error;
-      const token=login.value.session;
-      title.textContent='Sprawdzanie konta…';hint.textContent='Trwa przygotowywanie panelu';
-      const [check]=await Promise.all([settle(api('list',token,'',null,true)),pause(5000)]);
-      if(check.error)throw check.error;
-      if(check.value.error==='suspended'){
-        session=token;localStorage.setItem(sessionKey,token);
-        showSuspension(check.value.until);return;
-      }
-      switchSession(token);
-      el('identity').textContent=check.value.nickname;
+      await pause(Math.max(0,3000-(performance.now()-started)));
+      title.textContent='Sprawdzanie konta…';hint.textContent='Etap 2 z 2';
+      await pause(Math.max(0,8000-(performance.now()-started)));
+      hint.textContent='Oczekiwanie na odpowiedź serwera…';
+      const result=await work;
+      if(result.error)throw result.error;
+      const {login,check}=result.value;
+      switchSession(login.session);
+      el('identity').textContent=login.nickname;
       el('pin').value='';status('');
-      await refresh();
-    }finally{
-      screen.close();screen.remove();signingIn=false;
-    }
+      if(check.error==='suspended'){
+        setBlocked(true,check.until);
+        api('feed','').then(data=>{if(session===login.session)renderPosts(data.posts);}).catch(failure);
+      }else renderPosts(check.posts);
+    }finally{screen.close();screen.remove();signingIn=false;}
   }
   function bind(id,event,run) {
     el(id).addEventListener(event,async e=>{
@@ -192,7 +215,7 @@ function showSuspension(until) {
     });
     el('directory').replaceChildren(...cards);
   }
-  el('profiles').addEventListener('toggle',()=>{if(el('profiles').open) loadProfiles().catch(failure);});
+  el('profiles').addEventListener('toggle',()=>{if(!blocked && el('profiles').open) loadProfiles().catch(failure);});
   bind('edit','submit',async ()=>{
     await api('edit_profile',session,el('color').value+'|'+el('bio').value.trim());
     await loadProfiles();
@@ -200,7 +223,11 @@ function showSuspension(until) {
   });
   const savedSession=session;
   el('signin').hidden=false;el('members').hidden=true;
-  if(savedSession)enter('resume',savedSession,'').catch(failure);
+  if(savedSession){
+    switchSession(savedSession);
+    el('identity').textContent='Twoje konto';
+    refresh().catch(failure);
+  }
   setInterval(()=>{ if (!signingIn && !document.hidden && el('board-status')) refresh().catch(failure); },15000);
 })();
 </script></body></html>
