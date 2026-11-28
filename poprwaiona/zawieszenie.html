@@ -10,7 +10,7 @@
 header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px solid #536f92}header{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;background:linear-gradient(#4589d7,#174983 55%,#326399);color:white;border-radius:7px 7px 0 0}header a{color:white;font-weight:bold}.logo{font:italic bold 22px Georgia}main{padding:clamp(14px,4vw,34px);box-shadow:3px 4px 0 #9aabba}.board>div:first-child{border-left:5px solid #426b98;padding-left:13px;margin-bottom:24px}h1{font: bold clamp(23px,5vw,37px) Georgia;margin:0}p{margin:.5rem 0}form,details,.account{background:#fbfaf4;border:1px solid #94a6b5;padding:14px;margin:12px 0}label{display:grid;gap:5px;font-weight:bold}input,textarea{width:100%;padding:8px;border:1px inset #99a2af;font:inherit;background:white}button{margin:8px 4px 0 0;padding:6px 15px;border:1px solid #4f6782;border-radius:3px;background:linear-gradient(white,#d0d8df);box-shadow:inset 1px 1px white;color:#132c45;cursor:pointer;font:inherit}button:active{background:#c5d6e3}a{color:#164887}summary{font-weight:bold;cursor:pointer}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ba740d}#people{padding:0;list-style:none}#people li{display:flex;align-items:center;justify-content:space-between;border-bottom:1px dotted #99a7b5}#issued{display:block;overflow-wrap:anywhere}#feed article{background:#faf9f0;border-top:1px solid #abb8c4;padding:10px;overflow-wrap:anywhere}time{font-size:12px;margin-left:10px}#feed p{white-space:pre-wrap}[hidden]{display:none!important}
 </style>
 </head>
-<body><header><strong>GENZIE · Status konta</strong></header><main><h1>Konto zawieszone</h1><p>Dostęp do panelu ekipy jest wstrzymany do <strong id="end">…</strong>.</p><p id="info" role="status"></p><a href="./panel.html">Wróć do panelu ekipy</a></main>
+<body><header><strong>GENZIE · Status konta</strong></header><main><h1>Konto zawieszone</h1><p>Dostęp do panelu ekipy jest wstrzymany do <strong id="end">…</strong>.</p><p><strong>Powód:</strong> administrator nie podał szczegółowego powodu zawieszenia.</p><p id="info" role="status"></p><a href="./?v=3">← Wróć na stronę główną</a> · <a href="./panel.html?v=3">Panel ekipy</a></main>
 <script>
 const dateFormat=new Intl.DateTimeFormat('pl-PL',{dateStyle:'full',timeStyle:'long',timeZone:'Europe/Warsaw'});
 function showEnd(value){
@@ -20,14 +20,14 @@ function showEnd(value){
 showEnd(sessionStorage.getItem('genzie.until') || '');
 async function check(){
   const token=localStorage.getItem('genzie.board.session');
-  if(!token){location.replace('./panel.html');return;}
+  if(!token){location.replace('./panel.html?v=3');return;}
   try {
     const r=await fetch('https://hldahabandnjzgympxlf.supabase.co/rest/v1/rpc/genzie_board',{method:'POST',cache:'no-store',headers:{apikey:'sb_publishable_R7nCOfJydmt6Qw6pet9KMA_TE0KJo3I','Content-Type':'application/json'},body:JSON.stringify({op:'list',credential:token})});
     if(!r.ok)throw Error();
     const data=await r.json();
     if(data.error==='suspended'){showEnd(data.until);document.getElementById('info').textContent='Czas podany dla Polski.';return;}
     if(data.error && data.error!=='expired')throw Error();
-    sessionStorage.removeItem('genzie.until');location.replace('./panel.html');
+    sessionStorage.removeItem('genzie.until');location.replace('./panel.html?v=3');
   }catch{document.getElementById('info').textContent='Nie udało się odświeżyć statusu konta.';}
 }
 check();setInterval(check,10000);
