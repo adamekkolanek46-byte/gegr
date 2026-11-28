@@ -56,6 +56,22 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
 
 <div id="members" hidden><div class="account"><strong id="identity"></strong><button id="leave">Wyloguj</button></div><details id="profiles"><summary>Profile ekipy</summary><div id="directory"></div><form id="edit"><label>Twój opis<textarea id="bio" maxlength="150" rows="2"></textarea></label><label>Kolor profilu<select id="color"><option>granat</option><option>las</option><option>wino</option><option>śliwka</option></select></label><button>Zapisz profil</button></form></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><div id="feed"></div></div><p id="board-status" role="status"></p></div></main>
 <script>
+function showSuspension(until) {
+  if (document.getElementById('suspension-wait')) return;
+  sessionStorage.setItem('genzie.until',until);
+  const screen=document.createElement('main');
+  screen.id='suspension-wait';
+  screen.setAttribute('role','status');
+  screen.style.cssText='max-width:32rem;margin:20vh auto;padding:2rem;font:16px Tahoma,sans-serif;border:1px solid #62778d;background:#ece9d8;color:#15344b';
+  const title=document.createElement('h2'),progress=document.createElement('progress');
+  title.textContent='Ładowanie statusu konta…';
+  progress.max=10;progress.value=0;
+  screen.append(title,progress);document.body.replaceChildren(screen);
+  const start=Date.now();
+  const timer=setInterval(()=>{progress.value=(Date.now()-start)/1000;},200);
+  setTimeout(()=>{clearInterval(timer);location.replace('./zawieszenie.html');},10000);
+}
+
 (() => {
   const el = id => document.getElementById(id);
   const sessionKey = 'genzie.board.session';
@@ -82,13 +98,14 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
     });
     if (!response.ok) throw Error('Tablica jest chwilowo niedostępna.');
     const data = await response.json();
+    if (data.error==='suspended') {showSuspension(data.until);throw Error('Konto zawieszone.');}
     if (data.error) {
       if (data.error==='expired' && credential===session) switchSession('');
       throw Error(errors[data.error] || 'Spróbuj ponownie.');
     }
     return data;
   }
-  function failure(e) { status(e instanceof TypeError ? 'Sprawdź połączenie z internetem.' : e.message); }
+  function failure(e) { if (!el('board-status')) return; status(e instanceof TypeError ? 'Sprawdź połączenie z internetem.' : e.message); }
   async function refresh() {
     const token = session;
     if (!token) return;
@@ -168,6 +185,6 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
   });
   switchSession(session);
   refresh().catch(failure);
-  setInterval(()=>{ if (!document.hidden) refresh().catch(failure); },15000);
+  setInterval(()=>{ if (!document.hidden && el('board-status')) refresh().catch(failure); },15000);
 })();
 </script></body></html>
