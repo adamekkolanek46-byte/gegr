@@ -100,6 +100,12 @@
       .section-head { align-items: start; flex-direction: column; }
     }
     @media(prefers-reduced-motion: reduce) { .photos img { transition: none; } }
+
+    .new-page-bubble { position:fixed; z-index:20; right:18px; bottom:18px; display:inline-flex; align-items:center; gap:9px; padding:12px 16px; border:1px solid rgba(120,87,116,.16); border-radius:999px; background:rgba(255,255,255,.96); color:#433747; font:700 13px/1.2 "Trebuchet MS",Arial,sans-serif; text-decoration:none; box-shadow:0 8px 28px rgba(69,43,69,.16); transition:transform .18s,box-shadow .18s; backdrop-filter:blur(10px); }
+    .new-page-bubble:hover { transform:translateY(-3px); box-shadow:0 12px 32px rgba(69,43,69,.22); }
+    .new-page-bubble i { width:9px; height:9px; border-radius:50%; background:#ef6686; box-shadow:0 0 0 4px #fde6ed; }
+    @media(max-width:480px){.new-page-bubble{right:12px;bottom:12px;padding:11px 14px;font-size:12px}}
+    @media(prefers-reduced-motion:reduce){.new-page-bubble{transition:none}}
   </style>
 </head>
 <body>
@@ -146,5 +152,6 @@ photos.slice(0,3).forEach((src,i) => {
  link.append(img); preview.append(link);
 });
 </script>
+<a class="new-page-bubble" href="/poprwaiona/" aria-label="Otwórz poprawioną wersję strony"><i aria-hidden="true"></i>Nowa wersja strony <span aria-hidden="true">↗</span></a>
 </body>
 </html>
