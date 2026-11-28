@@ -55,123 +55,34 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
 <main>
 <section class="hero shell" id="start"><div><h1><span>grupa</span>genzie.</h1><p>Zdjęcia z naszych spotkań i link do grupy na Messengerze.</p><a class="cta" href="/gallery.html">Otwórz galerię <span aria-hidden="true">↗</span></a></div>
 <figure class="cover"><a href="/halloween/zdjecie-1.jpg" aria-label="Powiększ zdjęcie z Halloween"><img fetchpriority="high" width="700" height="550" style="height:auto" src="/halloween/zdjecie-1.jpg" alt="Zdjęcie z albumu Halloween"></a><figcaption>Halloween <small>30.10.2026</small></figcaption></figure></section>
-<section class="shell board" id="tablica"><div><h2>Tablica ekipy</h2><p>Wiadomości widzą osoby z kodem grupy.</p></div>
-<div><form id="signin"><label>Pseudonim<input id="nick" autocomplete="nickname" maxlength="24" required></label><label>Kod grupy<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{7}" maxlength="7" required></label><button>Zaloguj się</button><small>Na drugim urządzeniu możesz też zeskanować QR. Wyświetlisz go na otwartej tablicy przyciskiem „Pokaż QR”.</small></form>
-<div id="members" hidden><div class="account"><strong id="identity"></strong><button type="button" id="pair">Pokaż QR</button><button type="button" id="leave">Wyloguj</button></div><div id="qrbox"></div><form id="compose"><label>Wiadomość do ekipy<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj</button></form><div id="feed"></div></div><p id="board-status" role="status"></p></div></section>
+<section class="shell board" id="tablica"><div><h2>Tablica ekipy</h2><p>Publiczne wiadomości od grupy.</p><a class="cta" href="./panel.html">Panel ekipy ↗</a></div><div id="feed">Wczytywanie wiadomości…</div></section>
 <section class="album" id="album"><div class="shell"><div class="mast"><span>Album ekipy</span><time datetime="2026-10-30">30.10.2026</time></div><div class="heading"><h2>Halloween</h2><a class="more" href="/gallery.html">Cała galeria ↗</a></div><div class="strip"><a class="print" href="/halloween/zdjecie-8.jpg"><img loading="lazy" width="520" height="390" src="/halloween/miniatury/zdjecie-8.jpg" alt="Zdjęcie 8 z Halloween"><span>Zdjęcie 8<small>19:21</small></span></a>
 <a class="print" href="/halloween/zdjecie-15.jpg"><img loading="lazy" width="520" height="390" src="/halloween/miniatury/zdjecie-15.jpg" alt="Zdjęcie 15 z Halloween"><span>Zdjęcie 15<small>19:21</small></span></a>
 <a class="print" href="/halloween/zdjecie-22.jpg"><img loading="lazy" width="520" height="390" src="/halloween/miniatury/zdjecie-22.jpg" alt="Zdjęcie 22 z Halloween"><span>Zdjęcie 22<small>18:32</small></span></a></div></div></section>
 <section class="contact shell" id="kontakt"><h2>Kontakt</h2><div class="links"><a href="https://www.instagram.com/melanz.onlinemess/">Instagram <span>↗</span></a><a href="https://m.me/cm/AbYsL553GKy5k9QW/">Grupa na Messengerze <span>↗</span></a><a href="https://www.tiktok.com/@melanz.onlinemess">TikTok <span>↗</span></a></div></section>
 </main><footer class="shell"><b>grupa genzie.</b><a href="/test.html">Poprzednia wersja ↗</a></footer>
-<script src="./qr-code.js"></script>
 <script>
-(() => {
-  const el = id => document.getElementById(id);
-  const sessionKey = 'genzie.board.session';
-  let session = localStorage.getItem(sessionKey) || '';
-  let draft, qrTimeout;
-  const errors = {bad_code:'Błędny kod grupy.', limited:'Zbyt wiele prób. Spróbuj za pięć minut.', bad_qr:'Kod QR wygasł lub został już użyty.', invalid:'Sprawdź wpisane dane.', slow:'Odczekaj trzy sekundy przed następnym wpisem.', expired:'Sesja wygasła. Zaloguj się ponownie.'};
-  function status(message) { el('board-status').textContent = message; }
-  function switchSession(token) {
-    session = token;
-    if (token) localStorage.setItem(sessionKey,token); else localStorage.removeItem(sessionKey);
-    el('signin').hidden = !!token;
-    el('members').hidden = !token;
-    el('feed').replaceChildren();
-    el('qrbox').replaceChildren();
-    el('message').value = '';
-    draft = null;
-    clearTimeout(qrTimeout);
-  }
-  async function api(op,credential,input_text='',request_id=null) {
-    const response = await fetch('https://hldahabandnjzgympxlf.supabase.co/rest/v1/rpc/genzie_board',{
-      method:'POST',cache:'no-store',
-      headers:{apikey:'sb_publishable_R7nCOfJydmt6Qw6pet9KMA_TE0KJo3I','Content-Type':'application/json'},
-      body:JSON.stringify({op,credential,input_text,request_id})
+const feed = document.getElementById('feed');
+async function loadPosts() {
+  try {
+    const response = await fetch('https://hldahabandnjzgympxlf.supabase.co/rest/v1/rpc/genzie_board', {
+      method:'POST',cache:'no-store',headers:{apikey:'sb_publishable_R7nCOfJydmt6Qw6pet9KMA_TE0KJo3I','Content-Type':'application/json'},
+      body: JSON.stringify({op:'feed', credential:''})
     });
-    if (!response.ok) throw Error('Tablica jest chwilowo niedostępna.');
-    const data = await response.json();
-    if (data.error) {
-      if (data.error==='expired' && credential===session) switchSession('');
-      throw Error(errors[data.error] || 'Spróbuj ponownie.');
-    }
-    return data;
-  }
-  function failure(e) { status(e instanceof TypeError ? 'Sprawdź połączenie z internetem.' : e.message); }
-  async function refresh() {
-    const token = session;
-    if (!token) return;
-    const data = await api('list',token);
-    if (session!==token) return;
-    el('identity').textContent = data.nickname;
-    const posts = data.posts.map(post => {
-      const row = document.createElement('article');
-      const name = document.createElement('strong');
-      const time = document.createElement('time');
-      const body = document.createElement('p');
-      name.textContent = post.nickname;
-      time.dateTime = post.posted;
-      time.textContent = new Date(post.posted).toLocaleString('pl-PL',{dateStyle:'short',timeStyle:'short'});
-      body.textContent = post.body;
-      row.append(name,time,body);
+    if (!response.ok) throw Error();
+    const {posts} = await response.json();
+    const rows = posts.map(post=>{
+      const row = document.createElement('article'), who = document.createElement('strong'), when = document.createElement('time'), body = document.createElement('p');
+      who.textContent=post.nickname;
+      when.dateTime=post.posted;
+      when.textContent=new Date(post.posted).toLocaleString('pl-PL',{dateStyle:'short',timeStyle:'short'});
+      body.textContent=post.body;
+      row.append(who,when,body);
       return row;
     });
-    el('feed').replaceChildren(...(posts.length ? posts : ['Jeszcze tu pusto. Dodaj pierwszy wpis.']));
-  }
-  async function enter(op,code,name) {
-    const data = await api(op,code,name);
-    switchSession(data.session);
-    el('identity').textContent = data.nickname;
-    el('pin').value = '';
-    status('');
-    await refresh();
-  }
-  function bind(id,event,run) {
-    el(id).addEventListener(event,async e=>{
-      e.preventDefault();
-      const button = e.submitter || (event==='submit' ? el(id).querySelector('button') : el(id));
-      if (button.disabled) return;
-      button.disabled = true;
-      try { await run(); } catch(error) { failure(error); } finally { button.disabled = false; }
-    });
-  }
-  bind('signin','submit',()=>enter('login',el('pin').value.trim(),el('nick').value.trim()));
-  bind('compose','submit',async ()=>{
-    const body = el('message').value.trim();
-    if (!body) { status('Wpisz wiadomość.'); return; }
-    if (draft?.body!==body) draft = {body,id:crypto.randomUUID()};
-    await api('post',session,body,draft.id);
-    if (el('message').value.trim()===body) el('message').value='';
-    draft=null;
-    status('Opublikowano.');
-    await refresh();
-  });
-  bind('pair','click',async ()=>{
-    const data = await api('qr',session);
-    const url = new URL(location.pathname,location.origin);
-    url.hash = 'dolacz='+data.ticket;
-    const qr = qrcode(0,'M');
-    qr.addData(url.href);
-    qr.make();
-    const img = new Image(224,224);
-    img.alt='Jednorazowy kod logowania';
-    img.src=qr.createDataURL(6,24);
-    el('qrbox').replaceChildren(img,'Zeskanuj aparatem telefonu w ciągu 2 minut.');
-    clearTimeout(qrTimeout);
-    qrTimeout=setTimeout(()=>el('qrbox').replaceChildren('Kod wygasł.'),120000);
-  });
-  bind('leave','click',async ()=>{
-    await api('logout',session);
-    switchSession('');
-    status('Wylogowano.');
-  });
-  switchSession(session);
-  const ticket = new URLSearchParams(location.hash.slice(1)).get('dolacz');
-  if (ticket) {
-    history.replaceState(null,'','#tablica');
-    el('tablica').scrollIntoView();
-    enter('redeem',ticket,'').catch(failure);
-  } else refresh().catch(failure);
-  setInterval(()=>{ if (!document.hidden) refresh().catch(failure); },15000);
-})();
+    feed.replaceChildren(...(rows.length ? rows : ['Jeszcze nie ma publicznych wpisów.']));
+  } catch { if (!feed.querySelector('article')) feed.textContent='Nie udało się pobrać wiadomości. Ponawiam za chwilę.'; }
+}
+if (location.hash.startsWith('#dolacz=')) location.replace('./panel.html'+location.hash);
+else { loadPosts(); setInterval(()=>{if (!document.hidden) loadPosts();},15000); }
 </script></body></html>
