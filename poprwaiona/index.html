@@ -55,14 +55,16 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
 #tablica #feed article:nth-child(3n+2){grid-row:2}
 #tablica #feed article:nth-child(3n){grid-row:3}
 #tablica #feed time{display:block;margin:.25rem 0;font-size:.8rem}
+#suspension-banner{padding:12px 5%;background:#fff0cc;color:#713e16;border-bottom:1px solid #dfb66b;font:15px/1.5 Arial,sans-serif}#suspension-banner[hidden]{display:none}#suspension-banner a{margin-left:10px;text-decoration:underline;font-weight:bold}
 </style>
 </head>
 <body>
+<aside id="suspension-banner" hidden role="status"><strong>Jesteś zablokowany.</strong> <a href="./zawieszenie.html?v=3">Sprawdź powód →</a></aside>
 <header class="shell"><a class="logo" href="./" aria-label="Grupa Genzie">gg<b>.</b></a><nav aria-label="Menu"><a href="#start">Start</a><a href="#tablica">Tablica</a><a href="#album">Album</a><a href="#kontakt">Kontakt</a></nav></header>
 <main>
 <section class="hero shell" id="start"><div><h1><span>grupa</span>genzie.</h1><p>Zdjęcia z naszych spotkań i link do grupy na Messengerze.</p><a class="cta" href="/gallery.html">Otwórz galerię <span aria-hidden="true">↗</span></a></div>
 <figure class="cover"><a href="/halloween/zdjecie-1.jpg" aria-label="Powiększ zdjęcie z Halloween"><img fetchpriority="high" width="700" height="550" style="height:auto" src="/halloween/zdjecie-1.jpg" alt="Zdjęcie z albumu Halloween"></a><figcaption>Halloween <small>30.10.2026</small></figcaption></figure></section>
-<section class="shell board" id="tablica"><div><h2>Tablica ekipy</h2><p>Publiczne wiadomości od grupy.</p><a class="cta" href="./panel.html">Panel ekipy ↗</a></div><div id="feed">Wczytywanie wiadomości…</div></section>
+<section class="shell board" id="tablica"><div><h2>Tablica ekipy</h2><p>Publiczne wiadomości od grupy.</p><a class="cta" href="./panel.html?v=3">Panel ekipy ↗</a></div><div id="feed">Wczytywanie wiadomości…</div></section>
 <section class="album" id="album"><div class="shell"><div class="mast"><span>Album ekipy</span><time datetime="2026-10-30">30.10.2026</time></div><div class="heading"><h2>Halloween</h2><a class="more" href="/gallery.html">Cała galeria ↗</a></div><div class="strip"><a class="print" href="/halloween/zdjecie-8.jpg"><img loading="lazy" width="520" height="390" src="/halloween/miniatury/zdjecie-8.jpg" alt="Zdjęcie 8 z Halloween"><span>Zdjęcie 8<small>19:21</small></span></a>
 <a class="print" href="/halloween/zdjecie-15.jpg"><img loading="lazy" width="520" height="390" src="/halloween/miniatury/zdjecie-15.jpg" alt="Zdjęcie 15 z Halloween"><span>Zdjęcie 15<small>19:21</small></span></a>
 <a class="print" href="/halloween/zdjecie-22.jpg"><img loading="lazy" width="520" height="390" src="/halloween/miniatury/zdjecie-22.jpg" alt="Zdjęcie 22 z Halloween"><span>Zdjęcie 22<small>18:32</small></span></a></div></div></section>
@@ -91,5 +93,20 @@ async function loadPosts() {
     feed.replaceChildren(...(rows.length ? rows : ['Jeszcze nie ma publicznych wpisów.']));
   } catch { if (!feed.querySelector('article')) feed.textContent='Nie udało się pobrać wiadomości. Ponawiam za chwilę.'; }
 }
+async function checkAccount(){
+  const token=localStorage.getItem('genzie.board.session');
+  const banner=document.getElementById('suspension-banner');
+  if(!token){banner.hidden=true;return;}
+  try{
+    const response=await fetch('https://hldahabandnjzgympxlf.supabase.co/rest/v1/rpc/genzie_board',{method:'POST',cache:'no-store',headers:{apikey:'sb_publishable_R7nCOfJydmt6Qw6pet9KMA_TE0KJo3I','Content-Type':'application/json'},body:JSON.stringify({op:'list',credential:token})});
+    if(!response.ok)return;
+    const data=await response.json();
+    if(localStorage.getItem('genzie.board.session')!==token)return;
+    banner.hidden=data.error!=='suspended';
+    if(data.error==='suspended')sessionStorage.setItem('genzie.until',data.until);
+    else if(!data.error || data.error==='expired')sessionStorage.removeItem('genzie.until');
+  }catch{}
+}
+checkAccount();setInterval(()=>{if(!document.hidden)checkAccount();},15000);
 loadPosts(); setInterval(()=>{if (!document.hidden) loadPosts();},15000);
 </script></body></html>
