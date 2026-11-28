@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f6f2e8">
+<title>Administracja · Grupa Genzie</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:clamp(8px,4vw,48px);font:14px/1.55 Tahoma,Verdana,sans-serif;color:#142c45;background:repeating-linear-gradient(#cbd9e6 0 2px,#d4dfea 2px 4px)}
+header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px solid #536f92}header{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;background:linear-gradient(#4589d7,#174983 55%,#326399);color:white;border-radius:7px 7px 0 0}header a{color:white;font-weight:bold}.logo{font:italic bold 22px Georgia}main{padding:clamp(14px,4vw,34px);box-shadow:3px 4px 0 #9aabba}.board>div:first-child{border-left:5px solid #426b98;padding-left:13px;margin-bottom:24px}h1{font: bold clamp(23px,5vw,37px) Georgia;margin:0}p{margin:.5rem 0}form,details,.account{background:#fbfaf4;border:1px solid #94a6b5;padding:14px;margin:12px 0}label{display:grid;gap:5px;font-weight:bold}input,textarea{width:100%;padding:8px;border:1px inset #99a2af;font:inherit;background:white}button{margin:8px 4px 0 0;padding:6px 15px;border:1px solid #4f6782;border-radius:3px;background:linear-gradient(white,#d0d8df);box-shadow:inset 1px 1px white;color:#132c45;cursor:pointer;font:inherit}button:active{background:#c5d6e3}a{color:#164887}summary{font-weight:bold;cursor:pointer}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ba740d}#people{padding:0;list-style:none}#people li{display:flex;align-items:center;justify-content:space-between;border-bottom:1px dotted #99a7b5}#issued{display:block;overflow-wrap:anywhere}#feed article{background:#faf9f0;border-top:1px solid #abb8c4;padding:10px;overflow-wrap:anywhere}time{font-size:12px;margin-left:10px}#feed p{white-space:pre-wrap}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="shell"><a class="logo" href="./" aria-label="Grupa Genzie">gg<b>.</b></a><nav aria-label="Menu"><a href="./#tablica">← Strona główna</a></nav></header>
+<main class="shell board" id="tablica"><div><h1>Administracja</h1><p>Zarządzanie dostępem i ogłoszeniami ekipy.</p></div>
+<div><form id="signin"><label>Kod administratora<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" autocomplete="current-password" required></label><button>Zaloguj się</button></form>
+
+<div id="members" hidden><div class="account"><strong id="identity"></strong><button id="leave">Wyloguj</button></div><details id="admin" hidden><summary>Zarządzaj kodami ekipy</summary><form id="issue"><label>Pseudonim osoby<input id="newnick" maxlength="24" required></label><button>Wygeneruj kod</button></form><output id="issued" aria-live="polite"></output><ul id="people"></ul></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><div id="feed"></div></div><p id="board-status" role="status"></p></div></main>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  const sessionKey = 'genzie.admin.session';
+  let session = localStorage.getItem(sessionKey) || '';
+  let draft;
+  const errors = {denied:'Tylko dla administratora.',taken:'Ten pseudonim jest już używany.',bad_code:'Niepoprawny kod.', limited:'Zbyt wiele prób. Spróbuj za 15 minut.', invalid:'Sprawdź wpisane dane.', slow:'Odczekaj trzy sekundy przed następnym wpisem.', expired:'Sesja wygasła. Zaloguj się ponownie.'};
+  function status(message) { el('board-status').textContent = message; }
+  function switchSession(token) {
+    session = token;
+    if (token) localStorage.setItem(sessionKey,token); else localStorage.removeItem(sessionKey);
+    el('signin').hidden = !!token;
+    el('members').hidden = !token;
+    el('feed').replaceChildren();
+    el('message').value = '';
+    el('admin').hidden = true;
+    el('issued').textContent = '';
+    el('people').replaceChildren();
+    draft = null;
+  }
+  async function api(op,credential,input_text='',request_id=null) {
+    const response = await fetch('https://hldahabandnjzgympxlf.supabase.co/rest/v1/rpc/genzie_board',{
+      method:'POST',cache:'no-store',
+      headers:{apikey:'sb_publishable_R7nCOfJydmt6Qw6pet9KMA_TE0KJo3I','Content-Type':'application/json'},
+      body:JSON.stringify({op,credential,input_text,request_id})
+    });
+    if (!response.ok) throw Error('Tablica jest chwilowo niedostępna.');
+    const data = await response.json();
+    if (data.error) {
+      if (data.error==='expired' && credential===session) switchSession('');
+      throw Error(errors[data.error] || 'Spróbuj ponownie.');
+    }
+    return data;
+  }
+  function failure(e) { status(e instanceof TypeError ? 'Sprawdź połączenie z internetem.' : e.message); }
+  async function refresh() {
+    const token = session;
+    if (!token) return;
+    const data = await api('list',token);
+    if (session!==token) return;
+    el('identity').textContent = data.nickname;
+    el('admin').hidden = !data.admin;
+    const posts = data.posts.map(post => {
+      const row = document.createElement('article');
+      const name = document.createElement('strong');
+      const time = document.createElement('time');
+      const body = document.createElement('p');
+      name.textContent = post.nickname;
+      time.dateTime = post.posted;
+      time.textContent = new Date(post.posted).toLocaleString('pl-PL',{dateStyle:'short',timeStyle:'short'});
+      body.textContent = post.body;
+      row.append(name,time,body);
+      return row;
+    });
+    el('feed').replaceChildren(...(posts.length ? posts : ['Jeszcze tu pusto. Dodaj pierwszy wpis.']));
+  }
+  async function enter(op,code,name) {
+    const data = await api(op,code,name);
+    switchSession(data.session);
+    el('identity').textContent = data.nickname;
+    el('pin').value = '';
+    status('');
+    await refresh();
+  }
+  function bind(id,event,run) {
+    el(id).addEventListener(event,async e=>{
+      e.preventDefault();
+      const button = e.submitter || (event==='submit' ? el(id).querySelector('button') : el(id));
+      if (button.disabled) return;
+      button.disabled = true;
+      try { await run(); } catch(error) { failure(error); } finally { button.disabled = false; }
+    });
+  }
+  bind('signin','submit',()=>enter('admin_login',el('pin').value.trim(),''));
+  bind('compose','submit',async ()=>{
+    const body = el('message').value.trim();
+    if (!body) { status('Wpisz wiadomość.'); return; }
+    if (draft?.body!==body) draft = {body,id:crypto.randomUUID()};
+    await api('post',session,body,draft.id);
+    if (el('message').value.trim()===body) el('message').value='';
+    draft=null;
+    status('Opublikowano.');
+    await refresh();
+  });
+  bind('leave','click',async ()=>{
+    await api('logout',session);
+    switchSession('');
+    status('Wylogowano.');
+  });
+  async function listPeople() {
+    const {people} = await api('accounts',session);
+    const rows = people.map(person => {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.textContent = 'Unieważnij kod';
+      button.onclick = async () => {
+        if (!confirm('Wyłączyć dostęp dla '+person.nick+'?')) return;
+        button.disabled = true;
+        try {
+          await api('revoke',session,person.id);
+          el('issued').textContent = '';
+          await listPeople();
+          status('Dostęp wyłączony.');
+        } catch(error) { failure(error); } finally { button.disabled=false; }
+      };
+      row.append(person.nick,button);
+      return row;
+    });
+    el('people').replaceChildren(...rows);
+  }
+  el('admin').addEventListener('toggle',()=>{if(el('admin').open && session && !el('admin').hidden) listPeople().catch(failure);});
+  bind('issue','submit',async ()=>{
+    const nick = el('newnick').value.trim();
+    const result = await api('issue',session,nick);
+    el('issued').textContent = nick+' · '+result.code+' — skopiuj ten kod teraz.';
+    el('newnick').value = '';
+    await listPeople();
+  });
+  switchSession(session);
+  refresh().catch(failure);
+  setInterval(()=>{ if (!document.hidden) refresh().catch(failure); },15000);
+})();
+</script></body></html>
