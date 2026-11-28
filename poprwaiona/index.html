@@ -1,118 +1,52 @@
 <!doctype html>
 <html lang="pl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#fbf8f6">
-  <meta name="description" content="grupa genzie — ekipa, wspólne chwile i nasze miejsca w sieci.">
-  <title>grupa genzie — razem w jednym miejscu</title>
-  <style>
-    :root{color-scheme:light;--ink:#332d38;--muted:#756d79;--pink:#ed6687;--line:#e9e2e7;--paper:#fbf8f6;--lilac:#eee9f5}
-    *{box-sizing:border-box}
-    html{scroll-behavior:smooth}
-    body{margin:0;background:var(--paper);color:var(--ink);font-family:"Trebuchet MS",Arial,sans-serif}
-    a{color:inherit;text-decoration:none}
-    a:focus-visible{outline:3px solid #8065ad;outline-offset:4px}
-    .wrap{width:min(1120px,calc(100% - 44px));margin-inline:auto}
-    .topbar{height:82px;display:flex;align-items:center;justify-content:space-between;gap:24px}
-    .brand{display:inline-flex;align-items:center;gap:9px;font-size:16px;font-weight:800;letter-spacing:-.03em}
-    .brand-mark{width:11px;height:11px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 5px #fbe7ed}
-    .nav{display:flex;gap:26px;color:var(--muted);font-size:13px}
-    .nav a:hover{color:var(--ink)}
-    .hero{position:relative;isolation:isolate;min-height:570px;display:grid;place-items:center;overflow:hidden;text-align:center;border:1px solid var(--line);border-radius:0 0 34px 34px;background:radial-gradient(ellipse at 16% 20%,#fbe1e9 0,transparent 32%),radial-gradient(ellipse at 84% 74%,#e9e2f1 0,transparent 36%),#fff}
-    .hero::before,.hero::after{content:"";position:absolute;z-index:-1;border-radius:50%;border:1px solid rgba(168,137,164,.18)}
-    .hero::before{width:460px;height:460px;right:-220px;top:-260px}
-    .hero::after{width:330px;height:330px;left:-180px;bottom:-170px}
-    .hero-inner{width:min(760px,calc(100% - 36px));padding:68px 0}
-    .eyebrow{margin:0 0 18px;color:#927b91;font-size:11px;font-weight:800;letter-spacing:.19em;text-transform:uppercase}
-    h1{margin:0;font-size:clamp(62px,13vw,132px);line-height:.9;letter-spacing:-.085em;font-weight:900}
-    h1 .first{display:block;color:#413847;font-size:.43em;letter-spacing:-.045em;margin-bottom:13px}
-    h1 .name{color:var(--pink)}
-    .hero-copy{max-width:520px;margin:25px auto 0;color:var(--muted);font-size:clamp(15px,2vw,18px);line-height:1.65}
-    .actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:28px}
-    .button{min-height:46px;display:inline-flex;align-items:center;justify-content:center;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:13px;font-weight:800;transition:transform .18s,box-shadow .18s}
-    .button:hover{transform:translateY(-2px);box-shadow:0 9px 24px rgba(61,45,64,.1)}
-    .button.primary{border-color:var(--pink);background:var(--pink);color:#fff}
-    .section{padding-block:84px;border-bottom:1px solid var(--line)}
-    .about{display:grid;grid-template-columns:.8fr 1.2fr;gap:64px;align-items:start}
-    .section h2{margin:0;font-size:clamp(34px,5.8vw,62px);line-height:1.03;letter-spacing:-.065em}
-    .about-copy{max-width:610px;color:var(--muted);font-size:17px;line-height:1.8;margin:0}
-    .about-tags{display:flex;gap:9px;flex-wrap:wrap;margin-top:23px}
-    .tag{padding:9px 13px;border:1px solid var(--line);border-radius:999px;background:#fff;color:#635867;font-size:12px}
-    .section-head{display:flex;align-items:end;justify-content:space-between;gap:22px;margin-bottom:28px}
-    .section-head .eyebrow{margin-bottom:12px}
-    .gallery-link{white-space:nowrap;border-bottom:1px solid #b6a5b6;padding-bottom:6px;color:#655769;font-size:13px;font-weight:700}
-    .social-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-    .social{min-height:172px;display:flex;flex-direction:column;justify-content:space-between;padding:23px;border:1px solid transparent;border-radius:20px;transition:transform .18s,box-shadow .18s}
-    .social:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(61,45,64,.11)}
-    .social strong{font-size:22px;letter-spacing:-.04em}
-    .social span{font-size:12px;color:#615b68}
-    .ig{background:#f7e5ec;border-color:#f2d6e1}.mess{background:#e9edfa;border-color:#dce3f6}.tt{background:#e9efe3;border-color:#dfe8d6}
-    .social-arrow{align-self:flex-end;font-size:17px}
-    .photos{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-    .photos a{overflow:hidden;min-height:220px;border-radius:20px;background:#eee9ed}
-    .photos img{display:block;width:100%;height:100%;min-height:220px;aspect-ratio:4/3;object-fit:cover;transition:transform .35s}
-    .photos a:hover img{transform:scale(1.035)}
-    .empty{padding:24px 0;color:var(--muted);font-size:14px}
-    footer{padding:27px 0 34px;display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--muted);font-size:12px}
-    footer a{border-bottom:1px solid #cfc2cd;padding-bottom:3px}
-    @media(max-width:700px){.wrap{width:calc(100% - 30px)}.topbar{height:70px}.nav{gap:13px;font-size:12px}.hero{min-height:490px;border-radius:0 0 25px 25px}.section{padding-block:58px}.about{grid-template-columns:1fr;gap:19px}.about-copy{font-size:15px}.social-grid{grid-template-columns:1fr}.social{min-height:122px}.social strong{font-size:20px}.photos{grid-template-columns:1fr 1fr;gap:10px}.photos a{min-height:150px}.photos img{min-height:150px}.photos a:last-child{display:none}.section-head{align-items:start;flex-direction:column}footer{align-items:flex-start;flex-direction:column}}
-    @media(max-width:370px){.nav{gap:8px;font-size:11px}.brand{font-size:14px}}
-    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.button,.social,.photos img{transition:none}}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f6f2e8">
+<title>Grupa Genzie · Album ekipy</title>
+<style>
+:root{--paper:#f6f2e8;--ink:#1e2158;--red:#ae352b;--rule:#c4c0b6;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif}a{color:inherit;text-decoration:none}a:focus-visible{outline:3px solid #dd733d;outline-offset:5px}
+.shell{width:min(1200px,90%);margin:auto}
+header,footer,.heading,.mast{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+header{border-bottom:2px solid;padding:1.15rem 0}.logo{font:italic 900 1.5rem Georgia,serif;letter-spacing:-.08em}.logo b{color:var(--red)}
+nav{display:flex;gap:clamp(.7rem,3vw,2.5rem);font-size:.93rem}nav a:hover,footer a:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:1fr .94fr;align-items:center;gap:4%;padding:clamp(3rem,7vw,6.5rem) 0;position:relative}
+h1{font:italic bold clamp(5.2rem,11vw,10rem)/.86 Georgia,serif;letter-spacing:-.095em;margin:0 0 1.8rem -.045em}
+h1 span{display:block;font:700 .2em/1 var(--mono);letter-spacing:.16em;color:var(--red);margin:0 0 .9em .25em}
+.hero p{max-width:29ch;font-size:clamp(1.05rem,1.65vw,1.45rem);line-height:1.45;margin:0 0 1.65rem}
+.cta{display:inline-flex;align-items:center;gap:1.6rem;background:var(--ink);color:white;padding:.85rem 1.2rem;font-weight:bold}.cta:hover{background:#343879}
+.cover{position:relative;margin:0 3% 0 5%;padding:clamp(9px,1.2vw,16px);background:#fffcf3;box-shadow:1px 5px 15px #312b2826;transform:rotate(3deg)}
+.cover::before{content:"";position:absolute;inset:-5% 2% 2% -3%;background:#d1c2a8;transform:rotate(-7deg);z-index:-2}
+.cover a{display:block;background:#fffaf0;padding:.55rem}.cover img{display:block;width:100%;aspect-ratio:1.27;object-fit:cover}
+.cover::after{content:"";position:absolute;top:-8px;left:37%;width:28%;height:27px;background:#ecd598cc;transform:rotate(-6deg);pointer-events:none}
+.cover figcaption{position:relative;display:flex;justify-content:space-between;align-items:center;padding:.55rem .5rem .2rem;font:italic bold clamp(1rem,2vw,1.55rem) Georgia,serif}
+small,.date{font: .76rem/1.3 var(--mono);letter-spacing:.035em}
+.album{background:var(--ink);color:var(--paper);padding:clamp(2.4rem,5vw,4rem) 0}
+.mast{padding-bottom:.7rem;border-bottom:1px solid #9695ad;font:.78rem var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.heading{margin:1.4rem 0 1.8rem;flex-wrap:wrap}
+h2{margin:0;font:italic bold clamp(2.6rem,5vw,4.6rem)/1 Georgia,serif;letter-spacing:-.055em}
+.more{border-bottom:1px solid;padding:.3rem 0;font-size:.9rem}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(.7rem,2vw,1.8rem)}
+.print{display:block;min-width:0;background:var(--paper);color:var(--ink);padding:.6rem;transition:transform .2s}.print:hover{transform:translateY(-4px)}
+.print img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.print span{display:flex;align-items:center;justify-content:space-between;padding:.6rem .15rem .1rem;font:italic bold 1rem Georgia,serif}
+.contact{display:grid;grid-template-columns:1fr 1fr;gap:2rem;padding:clamp(3rem,6vw,5rem) 0}
+.links{border-top:1px solid var(--ink)}.links a{display:flex;gap:1rem;align-items:center;justify-content:space-between;padding:1.05rem 0;border-bottom:1px solid var(--rule);font-weight:bold;font-size:1.25rem}
+.links a:hover{color:var(--red)}.links span{font-size:1rem;color:var(--red)}footer{border-top:1px solid var(--ink);padding:1rem 0 2rem;font-size:.85rem}
+@media(max-width:700px){.hero{grid-template-columns:1fr;gap:2.5rem;padding:2.5rem 0 3rem}.hero p{max-width:35ch}.cover{width:min(88%,420px);margin:auto}.contact{grid-template-columns:1fr}.strip{grid-template-columns:repeat(2,1fr)}.print:first-child{grid-column:1/-1}.print:first-child img{aspect-ratio:1.9}}
+@media(prefers-reduced-motion:reduce){.print{transition:none}}
+</style>
 </head>
 <body>
-  <header class="topbar wrap">
-    <a class="brand" href="/poprwaiona/" aria-label="grupa genzie — strona główna"><i class="brand-mark" aria-hidden="true"></i>grupa genzie</a>
-    <nav class="nav" aria-label="Nawigacja">
-      <a href="#o-nas">O nas</a><a href="#sociale">Sociale</a><a href="#galeria">Galeria</a>
-    </nav>
-  </header>
-  <main>
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-inner">
-        <p class="eyebrow">NASZA EKIPA · NASZE MIEJSCE</p>
-        <h1 id="hero-title"><span class="first">grupa</span><span class="name">genzie.</span></h1>
-        <p class="hero-copy">Jedna ekipa, dużo wspólnych chwil. Tu znajdziesz nasze linki i mały kawałek tego, co robimy.</p>
-        <div class="actions"><a class="button primary" href="#o-nas">Poznaj nas <span aria-hidden="true">&nbsp;↓</span></a><a class="button" href="#sociale">Nasze profile</a></div>
-      </div>
-    </section>
-    <div class="wrap">
-      <section class="section about" id="o-nas">
-        <div><p class="eyebrow">KIM JESTEŚMY</p><h2>Jedna ekipa.<br>Dużo historii.</h2></div>
-        <div><p class="about-copy">Jesteśmy grupą znajomych. Tutaj zbieramy nasze wspólne chwile, zdjęcia i miejsca w sieci — wszystko w jednym miejscu.</p><div class="about-tags"><span class="tag">znajomi</span><span class="tag">wspólne akcje</span><span class="tag">wspomnienia</span></div></div>
-      </section>
-      <section class="section" id="sociale">
-        <div class="section-head"><div><p class="eyebrow">ZNAJDŹ NAS</p><h2>Jesteśmy też tutaj.</h2></div></div>
-        <div class="social-grid">
-          <a class="social ig" href="https://www.instagram.com/melanz.onlinemess/" target="_blank" rel="noopener noreferrer"><strong>Instagram</strong><span>@melanz.onlinemess</span><b class="social-arrow" aria-hidden="true">↗</b></a>
-          <a class="social mess" href="https://m.me/cm/AbYsL553GKy5k9QW/" target="_blank" rel="noopener noreferrer"><strong>Messenger</strong><span>Dołącz do grupy</span><b class="social-arrow" aria-hidden="true">↗</b></a>
-          <a class="social tt" href="https://www.tiktok.com/@melanz.onlinemess" target="_blank" rel="noopener noreferrer"><strong>TikTok</strong><span>@melanz.onlinemess</span><b class="social-arrow" aria-hidden="true">↗</b></a>
-        </div>
-      </section>
-      <section class="section" id="galeria">
-        <div class="section-head"><div><p class="eyebrow">NASZE CHWILE</p><h2>Galeria wspomnień.</h2></div><a class="gallery-link" href="/gallery.html">Zobacz całą galerię ↗</a></div>
-        <div class="photos" id="photoPreview"></div>
-        <p id="previewEmpty" class="empty">Nowe zdjęcia pojawią się tutaj.</p>
-      </section>
-    </div>
-  </main>
-  <footer class="wrap"><span>grupa genzie · razem w jednym miejscu</span><a href="/test.html">Zobacz poprzednią wersję</a></footer>
-  <script src="/halloween/media.js"></script>
-  <script>
-    const preview = document.getElementById("photoPreview");
-    const photos = (window.GENZIE_MEDIA || []).filter(item => item.type === "photo").sort((a,b) => b.takenAt.localeCompare(a.takenAt));
-    document.getElementById("previewEmpty").hidden = photos.length > 0;
-    photos.slice(0,3).forEach(src => {
-      const link = document.createElement("a");
-      link.href = "/gallery.html";
-      const img = document.createElement("img");
-      img.src = src.thumbnail.startsWith("/") ? src.thumbnail : "/" + src.thumbnail;
-      img.alt = src.title;
-      img.loading = "lazy";
-      link.append(img);
-      preview.append(link);
-    });
-  </script>
-</body>
-</html>
+<header class="shell"><a class="logo" href="./" aria-label="Grupa Genzie">gg<b>.</b></a><nav aria-label="Menu"><a href="#album">Album</a><a href="#kontakt">Kontakt</a></nav></header>
+<main>
+<section class="hero shell"><div><h1><span>grupa</span>genzie.</h1><p>Zdjęcia z naszych spotkań i link do grupy na Messengerze.</p><a class="cta" href="/gallery.html">Otwórz galerię <span aria-hidden="true">↗</span></a></div>
+<figure class="cover"><a href="/halloween/zdjecie-1.jpg" aria-label="Powiększ zdjęcie z Halloween"><img fetchpriority="high" width="700" height="550" style="height:auto" src="/halloween/zdjecie-1.jpg" alt="Zdjęcie z albumu Halloween"></a><figcaption>Halloween <small>30.10.2026</small></figcaption></figure></section>
+<section class="album" id="album"><div class="shell"><div class="mast"><span>Album ekipy</span><time datetime="2026-10-30">30.10.2026</time></div><div class="heading"><h2>Halloween</h2><a class="more" href="/gallery.html">Cała galeria ↗</a></div><div class="strip"><a class="print" href="/halloween/zdjecie-8.jpg"><img loading="lazy" width="520" height="390" src="/halloween/miniatury/zdjecie-8.jpg" alt="Zdjęcie 8 z Halloween"><span>Zdjęcie 8<small>19:21</small></span></a>
+<a class="print" href="/halloween/zdjecie-15.jpg"><img loading="lazy" width="520" height="390" src="/halloween/miniatury/zdjecie-15.jpg" alt="Zdjęcie 15 z Halloween"><span>Zdjęcie 15<small>19:21</small></span></a>
+<a class="print" href="/halloween/zdjecie-22.jpg"><img loading="lazy" width="520" height="390" src="/halloween/miniatury/zdjecie-22.jpg" alt="Zdjęcie 22 z Halloween"><span>Zdjęcie 22<small>18:32</small></span></a></div></div></section>
+<section class="contact shell" id="kontakt"><h2>Kontakt</h2><div class="links"><a href="https://www.instagram.com/melanz.onlinemess/">Instagram <span>↗</span></a><a href="https://m.me/cm/AbYsL553GKy5k9QW/">Grupa na Messengerze <span>↗</span></a><a href="https://www.tiktok.com/@melanz.onlinemess">TikTok <span>↗</span></a></div></section>
+</main><footer class="shell"><b>grupa genzie.</b><a href="/test.html">Poprzednia wersja ↗</a></footer>
+</body></html>
