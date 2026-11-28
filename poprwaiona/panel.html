@@ -47,14 +47,14 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
 #feed{margin-top:1rem}#feed article{padding:1rem 0;border-top:1px solid var(--rule);overflow-wrap:anywhere}#feed time{margin-left:.8rem;font-size:.8rem}#feed p{white-space:pre-wrap;margin:.35rem 0}
 @media(max-width:700px){.board{grid-template-columns:1fr}header nav{flex-wrap:wrap;justify-content:end}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-.board h1{font-size:clamp(3rem,7vw,6rem)}details{margin:1.4rem 0;border-top:1px solid var(--rule);padding:1rem 0}summary{font-weight:bold;cursor:pointer}details form{margin:1rem 0}#issued{display:block;font-family:var(--mono);overflow-wrap:anywhere}#people{padding:0;list-style:none}#people li{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.5rem 0}#people button{font-size:.85rem}</style>
+.board h1{font-size:clamp(3rem,7vw,6rem)}details{margin:1.4rem 0;border-top:1px solid var(--rule);padding:1rem 0}summary{font-weight:bold;cursor:pointer}details form{margin:1rem 0}#issued{display:block;font-family:var(--mono);overflow-wrap:anywhere}#people{padding:0;list-style:none}#people li{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.5rem 0}#people button{font-size:.85rem}#directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem;margin:1rem 0}.profile{border:1px solid var(--rule);border-top:4px solid var(--accent);background:#fffdf7;padding:1rem;overflow-wrap:anywhere}.profile b{display:grid;place-items:center;background:var(--accent);color:white;width:38px;height:38px;border-radius:50%;margin-bottom:.5rem}.profile p{white-space:pre-wrap}#edit select{padding:.6rem;font:inherit}</style>
 </head>
 <body>
-<header class="shell"><a class="logo" href="./" aria-label="Grupa Genzie">gg<b>.</b></a><nav aria-label="Menu"><a href="./#tablica">← Wiadomości na głównej</a></nav></header>
+<header class="shell"><a class="logo" href="./" aria-label="Grupa Genzie">gg<b>.</b></a><nav aria-label="Menu"><a href="./#tablica">← Wiadomości na głównej</a><a href="./admin.html">Administracja</a></nav></header>
 <main class="shell board" id="tablica"><div><h1>Panel ekipy</h1><p>Nowe wpisy pojawiają się publicznie na stronie głównej.</p></div>
 <div><form id="signin"><label>Twój kod dostępu<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,12}" maxlength="12" autocomplete="current-password" required></label><button>Zaloguj się</button><small>Kod otrzymasz od administratora. Twój pseudonim jest już do niego przypisany.</small></form>
 
-<div id="members" hidden><div class="account"><strong id="identity"></strong><button id="leave">Wyloguj</button></div><details id="admin" hidden><summary>Kody ekipy</summary><form id="issue"><label>Pseudonim osoby<input id="newnick" maxlength="24" required></label><button>Wygeneruj kod</button></form><output id="issued" aria-live="polite"></output><ul id="people"></ul></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><div id="feed"></div></div><p id="board-status" role="status"></p></div></main>
+<div id="members" hidden><div class="account"><strong id="identity"></strong><button id="leave">Wyloguj</button></div><details id="profiles"><summary>Profile ekipy</summary><div id="directory"></div><form id="edit"><label>Twój opis<textarea id="bio" maxlength="150" rows="2"></textarea></label><label>Kolor profilu<select id="color"><option>granat</option><option>las</option><option>wino</option><option>śliwka</option></select></label><button>Zapisz profil</button></form></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><div id="feed"></div></div><p id="board-status" role="status"></p></div></main>
 <script>
 (() => {
   const el = id => document.getElementById(id);
@@ -70,9 +70,8 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
     el('members').hidden = !token;
     el('feed').replaceChildren();
     el('message').value = '';
-    el('admin').hidden = true;
-    el('issued').textContent = '';
-    el('people').replaceChildren();
+    el('directory').replaceChildren();
+    el('profiles').open = false;
     draft = null;
   }
   async function api(op,credential,input_text='',request_id=null) {
@@ -96,7 +95,7 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
     const data = await api('list',token);
     if (session!==token) return;
     el('identity').textContent = data.nickname;
-    el('admin').hidden = !data.admin;
+
     const posts = data.posts.map(post => {
       const row = document.createElement('article');
       const name = document.createElement('strong');
@@ -144,34 +143,28 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
     switchSession('');
     status('Wylogowano.');
   });
-  async function listPeople() {
-    const {people} = await api('accounts',session);
-    const rows = people.map(person => {
-      const row = document.createElement('li');
-      const button = document.createElement('button');
-      button.textContent = 'Unieważnij kod';
-      button.onclick = async () => {
-        if (!confirm('Wyłączyć dostęp dla '+person.nick+'?')) return;
-        button.disabled = true;
-        try {
-          await api('revoke',session,person.id);
-          el('issued').textContent = '';
-          await listPeople();
-          status('Dostęp wyłączony.');
-        } catch(error) { failure(error); } finally { button.disabled=false; }
-      };
-      row.append(person.nick,button);
-      return row;
+  async function loadProfiles() {
+    const data = await api('profiles',session);
+    const colors = {granat:'#283c66',las:'#385c49',wino:'#8c3e4d','śliwka':'#675481'};
+    const cards = data.profiles.map(person=>{
+      const card=document.createElement('article'), avatar=document.createElement('b'), nick=document.createElement('strong'), bio=document.createElement('p');
+      card.className='profile';
+      card.style.setProperty('--accent',colors[person.color] || colors.granat);
+      avatar.textContent=Array.from(person.nick)[0].toLocaleUpperCase('pl');
+      avatar.setAttribute('aria-hidden','true');
+      nick.textContent=person.nick;
+      bio.textContent=person.bio;
+      card.append(avatar,nick,bio);
+      if (person.id===data.me) { el('color').value=person.color; el('bio').value=person.bio; }
+      return card;
     });
-    el('people').replaceChildren(...rows);
+    el('directory').replaceChildren(...cards);
   }
-  el('admin').addEventListener('toggle',()=>{if(el('admin').open && session && !el('admin').hidden) listPeople().catch(failure);});
-  bind('issue','submit',async ()=>{
-    const nick = el('newnick').value.trim();
-    const result = await api('issue',session,nick);
-    el('issued').textContent = nick+' · '+result.code+' — skopiuj ten kod teraz.';
-    el('newnick').value = '';
-    await listPeople();
+  el('profiles').addEventListener('toggle',()=>{if(el('profiles').open) loadProfiles().catch(failure);});
+  bind('edit','submit',async ()=>{
+    await api('edit_profile',session,el('color').value+'|'+el('bio').value.trim());
+    await loadProfiles();
+    status('Zapisano profil.');
   });
   switchSession(session);
   refresh().catch(failure);
