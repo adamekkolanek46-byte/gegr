@@ -5,20 +5,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f2e8">
 <title>Administracja · Grupa Genzie</title>
-<style>
-*{box-sizing:border-box}body{margin:0;padding:clamp(8px,4vw,48px);font:14px/1.55 Tahoma,Verdana,sans-serif;color:#142c45;background:repeating-linear-gradient(#cbd9e6 0 2px,#d4dfea 2px 4px)}
-header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px solid #536f92}header{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;background:linear-gradient(#4589d7,#174983 55%,#326399);color:white;border-radius:7px 7px 0 0}header a{color:white;font-weight:bold}.logo{font:italic bold 22px Georgia}main{padding:clamp(14px,4vw,34px);box-shadow:3px 4px 0 #9aabba}.board>div:first-child{border-left:5px solid #426b98;padding-left:13px;margin-bottom:24px}h1{font: bold clamp(23px,5vw,37px) Georgia;margin:0}p{margin:.5rem 0}form,details,.account{background:#fbfaf4;border:1px solid #94a6b5;padding:14px;margin:12px 0}label{display:grid;gap:5px;font-weight:bold}input,textarea{width:100%;padding:8px;border:1px inset #99a2af;font:inherit;background:white}button{margin:8px 4px 0 0;padding:6px 15px;border:1px solid #4f6782;border-radius:3px;background:linear-gradient(white,#d0d8df);box-shadow:inset 1px 1px white;color:#132c45;cursor:pointer;font:inherit}button:active{background:#c5d6e3}a{color:#164887}summary{font-weight:bold;cursor:pointer}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ba740d}#people{padding:0;list-style:none}#people li{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0;align-items:center;justify-content:space-between;border-bottom:1px dotted #99a7b5}#issued{display:block;overflow-wrap:anywhere}#feed article{background:#faf9f0;border-top:1px solid #abb8c4;padding:10px;overflow-wrap:anywhere}time{font-size:12px;margin-left:10px}#feed p{white-space:pre-wrap}[hidden]{display:none!important}
-.key-button{min-width:38px;min-height:32px;display:inline-flex;align-items:center;justify-content:center}.key-button img{image-rendering:pixelated}.member-code{font: bold 18px Consolas,monospace;letter-spacing:2px;padding:6px 10px;border:1px inset #a5a5a5;background:white;user-select:all}.icon-credit{display:block;margin-top:24px;font-size:10px;color:#53647a}
-.delete-confirm{padding:12px;background:#fff0d3;border:1px solid #ba9564;margin-top:10px}.admin-reply{padding:12px;margin:8px 0;background:#e8edf2;border:1px solid #acbaca}#feed details{margin:10px 0;padding:10px}#feed textarea{resize:vertical}#board-status{position:sticky;bottom:0;background:#ece9d8;padding:10px;border-top:1px solid #94a6b5}
-.admin-shortcuts{display:flex;flex-wrap:wrap;gap:8px}.admin-shortcuts a{padding:6px 10px;background:#fbfaf4;border:1px solid #94a6b5}#feed img{max-width:100%;max-height:320px}
-</style>
+<link rel="stylesheet" href="/poprwaiona/admin.css">
+
 </head>
 <body>
 <header class="shell"><a class="logo" href="/genzie/" aria-label="Grupa Genzie">gg<b>.</b></a><nav aria-label="Menu"><a href="/genzie/">← Strona główna</a></nav></header>
 <main class="shell board" id="tablica"><div><h1>Administracja</h1><p>Zarządzanie dostępem i ogłoszeniami ekipy.</p></div>
 <div><form id="signin"><label>Kod administratora<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" autocomplete="current-password" required></label><button>Zaloguj się</button></form>
 
-<div id="members" hidden><div class="account"><strong id="identity"></strong><button id="leave">Wyloguj</button></div><nav class="admin-shortcuts" aria-label="Sekcje panelu"><a href="#account-requests">Prośby o konto</a><a href="#admin">Uczestnicy</a><a href="#moderation">Moderacja</a></nav><details id="account-requests" open><summary>Prośby o założenie konta</summary><p>Akceptacja tworzy konto. Autor odbierze swój kod przy użyciu prywatnego klucza prośby.</p><div id="request-list"></div><p id="request-admin-status" role="status"></p><button id="requests-prev" type="button">← Nowsze</button><button id="requests-next" type="button">Starsze →</button></details><details id="admin" hidden><summary>Uczestnicy · kody i zawieszenia</summary><form id="issue"><label>Pseudonim osoby<input id="newnick" maxlength="24" required></label><button>Wygeneruj kod</button></form><output id="issued" aria-live="polite"></output><ul id="people"></ul></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><h2 id="moderation">Moderacja wiadomości</h2><label>Szukaj na tej stronie <input id="moderation-filter" type="search"></label><div id="feed"></div><div><button id="prev">← Nowsze</button><span id="page"></span><button id="next">Starsze →</button></div></div><p id="board-status" role="status"></p></div><small class="icon-credit">Ikona klucza: <a href="http://www.famfamfam.com/lab/icons/silk/">Silk — Mark James</a> · <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a></small></main>
+<div id="members" hidden><aside class="admin-sidebar">
+<div class="account"><span>Zalogowano jako</span><strong id="identity"></strong><button id="leave" type="button">Wyloguj</button></div>
+<nav class="admin-shortcuts" aria-label="Sekcje panelu">
+<button type="button" data-section="requests" aria-controls="panel-requests"><span aria-hidden="true">✉</span> Prośby o konto</button>
+<button type="button" data-section="people" aria-controls="panel-people"><span aria-hidden="true">♙</span> Uczestnicy</button>
+<button type="button" data-section="posts" aria-controls="panel-posts"><span aria-hidden="true">▤</span> Wpisy i moderacja</button>
+</nav></aside><div class="admin-content">
+<section id="panel-requests" aria-label="Prośby o konto"><details id="account-requests" open><summary>Prośby o założenie konta</summary><p>Akceptacja tworzy konto. Autor odbierze swój kod przy użyciu prywatnego klucza prośby.</p><div id="request-list"></div><p id="request-admin-status" role="status"></p><button id="requests-prev" type="button">← Nowsze</button><button id="requests-next" type="button">Starsze →</button></details></section><section id="panel-people" aria-label="Uczestnicy" hidden><details id="admin" hidden><summary>Uczestnicy · kody i zawieszenia</summary><form id="issue"><label>Pseudonim osoby<input id="newnick" maxlength="24" required></label><button>Wygeneruj kod</button></form><output id="issued" aria-live="polite"></output><ul id="people"></ul></details></section><section id="panel-posts" aria-labelledby="moderation" hidden><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><h2 id="moderation">Moderacja wiadomości</h2><label>Szukaj na tej stronie <input id="moderation-filter" type="search"></label><div id="feed"></div><div><button id="prev">← Nowsze</button><span id="page"></span><button id="next">Starsze →</button></div></section></div></div><p id="board-status" role="status"></p></div><small class="icon-credit">Ikona klucza: <a href="http://www.famfamfam.com/lab/icons/silk/">Silk — Mark James</a> · <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a></small></main>
 <script>
 (() => {
   const el = id => document.getElementById(id);
@@ -29,10 +31,20 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
     const query=event.target.value.trim().toLocaleLowerCase('pl');
     for(const article of el('feed').children)article.hidden=!article.textContent.toLocaleLowerCase('pl').includes(query);
   };
-  document.querySelectorAll('.admin-shortcuts a').forEach(link=>link.onclick=()=>{
-    const target=el(link.hash.slice(1));
-    if(target instanceof HTMLDetailsElement)target.open=true;
-  });
+  const menu = [...document.querySelectorAll('[data-section]')];
+  function showSection(section) {
+    for (const button of menu) {
+      const selected = button.dataset.section === section;
+      button.setAttribute('aria-pressed', String(selected));
+      el(button.getAttribute('aria-controls')).hidden = !selected;
+    }
+    if (section === 'people') el('admin').open = true;
+    if (section === 'requests') el('account-requests').open = true;
+  }
+  for (const button of menu) {
+    button.onclick = () => showSection(button.dataset.section);
+  }
+  showSection('requests');
   let offset=0;
   const errors = {not_found:'Ten wpis został już usunięty.',code_unavailable:'Kod będzie dostępny po następnym zalogowaniu tej osoby.',denied:'Tylko dla administratora.',taken:'Ten pseudonim jest już używany.',bad_code:'Niepoprawny kod.', limited:'Zbyt wiele prób. Spróbuj za 15 minut.', invalid:'Sprawdź wpisane dane.', slow:'Odczekaj trzy sekundy przed następnym wpisem.', expired:'Sesja wygasła. Zaloguj się ponownie.'};
   function status(message) { el('board-status').textContent = message; }
@@ -75,6 +87,10 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
     el('identity').textContent = data.nickname;
     el('admin').hidden = !data.admin;
     el('account-requests').hidden=!data.admin;
+    for (const button of menu) button.hidden = !data.admin && button.dataset.section !== 'posts';
+    if (!data.admin || menu.every(button => button.getAttribute('aria-pressed') !== 'true' || button.hidden)) {
+      showSection(data.admin ? 'requests' : 'posts');
+    }
     if(data.admin&&el('account-requests').open&&!el('account-requests').contains(document.activeElement))await refreshRequests();
     const moderation = await api('moderate',token,String(offset));
     if(session!==token || version!==refreshVersion) return;
