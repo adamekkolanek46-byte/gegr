@@ -3,6 +3,7 @@
 const $=id=>document.getElementById(id), key='genzie.board.session';
 let token=localStorage.getItem(key)||'', me=null, offset=0, busy=false, loading=false, draft=null;
 const cards=new Map();
+let refreshAgain=false;
 const errors={bad_code:'Niepoprawny kod.',limited:'Za dużo prób. Spróbuj za 15 minut.',expired:'Zaloguj się ponownie.',suspended:'Konto jest zawieszone.',denied:'Brak uprawnień.',slow:'Odczekaj 3 sekundy przed kolejnym wpisem.',invalid:'Sprawdź wpisane dane.',not_found:'Ten wpis został usunięty.'};
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 function status(s){$('board-status').textContent=s;}
@@ -75,7 +76,7 @@ function card(post){
  update(post);return {row,update,access};
 }
 async function refresh(){
- if(loading||busy)return;loading=true;const credential=token,page=offset;
+ if(loading){refreshAgain=true;return;}if(busy)return;loading=true;const credential=token,page=offset;
  try{
   const data=await api('timeline',credential,String(page));if(credential!==token||page!==offset)return;
   me=data.me;if(token&&!me){token='';localStorage.removeItem(key);}account();
@@ -84,21 +85,28 @@ async function refresh(){
   for(const p of data.posts){let c=cards.get(p.id);if(!c){c=card(p);cards.set(p.id,c);$('feed').append(c.row);}else c.update(p);}
   data.posts.forEach((p,i)=>{const row=cards.get(p.id).row;if($('feed').children[i]!==row)$('feed').insertBefore(row,$('feed').children[i]||null);});
   $('feed-empty').hidden=!!data.posts.length;$('newer-posts').disabled=offset===0;$('older-posts').disabled=data.posts.length<6;$('feed-page').textContent='Strona '+(offset/6+1);
- }catch(e){fail(e);}finally{loading=false;}
+ }catch(e){fail(e);}finally{loading=false;if(refreshAgain){refreshAgain=false;refresh();}}
 }
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 $('signin').onsubmit=async e=>{
- e.preventDefault();if(busy)return;busy=true;const b=e.submitter;b.disabled=true;
- const start=performance.now(),dialog=el('dialog','login-progress'),title=el('h2','','Logowanie…'),hint=el('p','','Etap 1 z 2'),spinner=el('span','login-spinner');
- title.id='login-title';dialog.setAttribute('aria-labelledby',title.id);hint.setAttribute('role','status');spinner.setAttribute('aria-hidden','true');
- dialog.append(spinner,title,hint);document.body.append(dialog);dialog.addEventListener('cancel',e=>e.preventDefault());dialog.showModal();
- const work=(async()=>{const login=await api('login',$('pin').value.trim());const data=await api('timeline',login.session,'0');return {login,data};})().then(value=>({value}),error=>({error}));
+ e.preventDefault();if(busy)return;busy=true;
+ const b=e.submitter,original=b.textContent;b.disabled=true;b.textContent='Chwila…';
+ let dialog=null;
  try{
-  await pause(Math.max(0,3000-(performance.now()-start)));title.textContent='Sprawdzanie konta…';hint.textContent='Etap 2 z 2';
-  await pause(Math.max(0,8000-(performance.now()-start)));hint.textContent='Oczekiwanie na serwer…';
-  const result=await work;if(result.error)throw result.error;
-  token=result.value.login.session;me=result.value.data.me;localStorage.setItem(key,token);$('pin').value='';$('login-box').open=false;offset=0;account();status('Zalogowano.');
- }catch(e){fail(e);}finally{dialog.close();dialog.remove();busy=false;b.disabled=false;await refresh();}
+  const login=await api('login',$('pin').value.trim());
+  token=login.session;
+  localStorage.setItem(key,token);$('pin').value='';$('login-box').open=false;offset=0;
+  dialog=el('dialog','login-progress welcome-progress');
+  const title=el('h2','','Witaj, '+login.nickname+'!'),avatar=el('span','welcome-avatar',Array.from(login.nickname)[0]?.toUpperCase()||'G'),bar=el('span','welcome-bar');
+  title.id='login-title';dialog.setAttribute('aria-labelledby',title.id);title.setAttribute('role','status');avatar.setAttribute('aria-hidden','true');bar.setAttribute('aria-hidden','true');
+  dialog.append(avatar,title,bar);document.body.append(dialog);dialog.addEventListener('cancel',e=>e.preventDefault());dialog.showModal();
+  await pause(2000);
+  status('');
+ }catch(e){fail(e);}finally{
+  if(dialog){dialog.close();dialog.remove();}
+  busy=false;b.disabled=false;b.textContent=original;
+  await refresh();
+ }
 };
 $('leave').onclick=async()=>{try{await api('logout');token='';me=null;localStorage.removeItem(key);account();status('Wylogowano.');await refresh();}catch(e){fail(e);}};
 $('compose').onsubmit=async e=>{
