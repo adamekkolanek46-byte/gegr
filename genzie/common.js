@@ -2,10 +2,11 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const api=async(op,credential='',input_text='',request_id=null)=>{
- const response=await fetch('https://hldahabandnjzgympxlf.supabase.co/rest/v1/rpc/genzie_board',{method:'POST',cache:'no-store',headers:{apikey:'sb_publishable_R7nCOfJydmt6Qw6pet9KMA_TE0KJo3I','Content-Type':'application/json'},body:JSON.stringify({op,credential,input_text,request_id}),signal:AbortSignal.timeout(15000)});
+ const endpoint=['albums','album_open','album_create','album_visibility','album_delete','friends','friend_request','friend_accept','friend_remove'].includes(op)?'genzie_social':'genzie_board';
+ const response=await fetch('https://hldahabandnjzgympxlf.supabase.co/rest/v1/rpc/'+endpoint,{method:'POST',cache:'no-store',headers:{apikey:'sb_publishable_R7nCOfJydmt6Qw6pet9KMA_TE0KJo3I','Content-Type':'application/json'},body:JSON.stringify({op,credential,input_text,request_id}),signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw Error('Nie udało się połączyć. Spróbuj ponownie.');
  const data=await response.json();
- if(data.error)throw Error(({bad_code:'Niepoprawny kod.',limited:'Za dużo prób logowania. Spróbuj za 15 minut.',request_limited:'Za dużo próśb. Spróbuj ponownie za godzinę.',taken:'Ten pseudonim jest już zajęty lub czeka na akceptację.',denied:'Brak uprawnień.',invalid:'Sprawdź wpisane dane.',not_found:'Nie znaleziono prośby. Sprawdź swój klucz.',expired:'Zaloguj się ponownie.'})[data.error]||'Nie udało się wykonać operacji.');
+ if(data.error)throw Error(({invalid_image:'Sprawdź format i liczbę zdjęć.',album_limit:'Możesz utworzyć maksymalnie 20 albumów.',suspended:'Konto jest zawieszone.',bad_code:'Niepoprawny kod.',limited:'Za dużo prób logowania. Spróbuj za 15 minut.',request_limited:'Za dużo próśb. Spróbuj ponownie za godzinę.',taken:'Ten pseudonim jest już zajęty lub czeka na akceptację.',denied:'Brak uprawnień.',invalid:'Sprawdź wpisane dane.',not_found:'Nie znaleziono prośby. Sprawdź swój klucz.',expired:'Zaloguj się ponownie.'})[data.error]||'Nie udało się wykonać operacji.');
  return data;
 };
 window.GenzieAPI=api;
@@ -22,6 +23,7 @@ function paint(me){
  const avatar=$('classic-avatar');avatar.replaceChildren();avatar.textContent=Array.from(me?.nickname||'g')[0].toUpperCase();
  if(me?.avatar?.startsWith('data:image/jpeg;base64,')&&me.avatar.length<=70000){const image=new Image();image.src=me.avatar;image.alt='';avatar.replaceChildren(image);}
  $('suspension-banner').hidden=!me?.suspended_until;
+ window.dispatchEvent(new CustomEvent('genzie:account',{detail:me}));
 }
 async function refresh(){
  if(!token){paint(null);return;}
