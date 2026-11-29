@@ -5,22 +5,6 @@ const token = () => localStorage.getItem('genzie.board.session') || '';
 const report = message => { $('gallery-feedback').textContent = message; };
 let account, version = 0, halloween, pending = false;
 const form = $('new-album');
-const friendSearch = $('friend-search');
-const friendResult = $('friend-search-result');
-const normalizeNick = value => value.trim().toLocaleLowerCase('pl').normalize('NFD')
- .replace(/\p{M}/gu, '').replace(/ł/g, 'l');
-function filterFriends() {
- const query = normalizeNick(friendSearch.value);
- let matches = 0;
- for (const row of $('friend-list').children) {
-  row.hidden = query ? !row.dataset.nick.includes(query) : row.dataset.state === 'none';
-  if (!row.hidden) matches++;
- }
- friendResult.textContent = matches ? '' : query
-  ? 'Nie znaleziono osoby o takim pseudonimie.'
-  : 'Wpisz pseudonim, aby znaleźć i zaprosić znajomego.';
-}
-friendSearch.addEventListener('input', filterFriends);
 const photoCount = $('album-photo-count');
 form.elements.photos.addEventListener('change', event => {
  const count = event.target.files.length;
@@ -108,7 +92,7 @@ viewer.addEventListener('keydown',event => {
 async function refresh() {
  const stamp = ++version;
  closeAlbum();
- const [albums,friends] = await Promise.all([call('albums'),call('friends')]);
+ const albums = await call('albums');
  if (stamp !== version || albums.me !== account?.id) return;
  const canEdit = !account.suspended_until;
  $('member-albums').replaceChildren(...albums.albums.map(album => {
@@ -145,25 +129,7 @@ async function refresh() {
   return row;
  }));
  if (!albums.albums.length) albumList.textContent = 'Brak albumów użytkowników.';
- $('friend-list').replaceChildren(...friends.people.map(person => {
-  const row = document.createElement('li');
-  row.dataset.nick = normalizeNick(person.nick);
-  row.dataset.state = person.state;
-  const labels = {none:'',sent:' — zaproszenie wysłane',received:' — zaprasza Cię',friend:' — znajomy'};
-  row.textContent = person.nick+labels[person.state]+' ';
-  const action = (op,label) => button(label,async () => {
-   await call(op,'',person.id);
-   await refresh();
-  });
-  if (canEdit) {
-   if (person.state==='none') row.append(action('friend_request','Zaproś'));
-   if (person.state==='received') row.append(action('friend_accept','Akceptuj'),action('friend_remove','Odrzuć'));
-   if (person.state==='sent') row.append(action('friend_remove','Cofnij zaproszenie'));
-   if (person.state==='friend') row.append(action('friend_remove','Usuń ze znajomych'));
-  }
-  return row;
- }));
- filterFriends();
+
 }
 form.onsubmit = async event => {
  event.preventDefault();
@@ -189,14 +155,6 @@ form.onsubmit = async event => {
  } catch (error) { report(error.message); }
  finally { pending=false; submit.disabled=false; }
 };
-function openFriendsFromLink() {
- if (location.hash!=='#friend-panel' || !account) return;
- const panel = $('friend-panel');
- panel.open = true;
- panel.scrollIntoView({block:'start'});
- friendSearch.focus({preventScroll:true});
-}
-window.addEventListener('hashchange',openFriendsFromLink);
 window.addEventListener('genzie:account',event => {
  account = event.detail;
  version++;
@@ -205,16 +163,12 @@ window.addEventListener('genzie:account',event => {
  form.hidden = !account || !!account.suspended_until;
  closeAlbum();
  $('member-albums').replaceChildren();
- $('friend-list').replaceChildren();
  report('');
  if (!account) {
-  friendSearch.value = '';
-  friendResult.textContent = '';
   $('photo-viewer').close();
   form.reset();
   return;
  }
- openFriendsFromLink();
  for (const image of document.querySelectorAll('img[data-src]')) image.src = image.dataset.src;
  halloween ||= loadScript('/halloween/media.js').then(() => loadScript('/genzie/gallery.js?v=12')).catch(error => {
   halloween = null;
