@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pl">
-<head>
+<head><style id="genzie-gate-pending">body{visibility:hidden!important}</style><script src="/site-access.js?v=1"></script><noscript><style>body{visibility:visible!important}body>*{display:none!important}body:before{content:"Włącz JavaScript, aby sprawdzić dostęp do strony.";display:block;padding:32px;font:18px Arial}</style></noscript>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f2e8">
@@ -17,7 +17,7 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
 <main class="shell board" id="tablica"><div><h1>Administracja</h1><p>Zarządzanie dostępem i ogłoszeniami ekipy.</p></div>
 <div><form id="signin"><label>Kod administratora<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" autocomplete="current-password" required></label><button>Zaloguj się</button></form>
 
-<div id="members" hidden><div class="account"><strong id="identity"></strong><button id="leave">Wyloguj</button></div><details id="admin" hidden><summary>Uczestnicy · kody i zawieszenia</summary><form id="issue"><label>Pseudonim osoby<input id="newnick" maxlength="24" required></label><button>Wygeneruj kod</button></form><output id="issued" aria-live="polite"></output><ul id="people"></ul></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><h2>Moderacja wiadomości</h2><div id="feed"></div><div><button id="prev">← Nowsze</button><span id="page"></span><button id="next">Starsze →</button></div></div><p id="board-status" role="status"></p></div><small class="icon-credit">Ikona klucza: <a href="http://www.famfamfam.com/lab/icons/silk/">Silk — Mark James</a> · <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a></small></main>
+<div id="members" hidden><div class="account"><strong id="identity"></strong><button id="leave">Wyloguj</button></div><section id="site-access-panel" class="account" hidden aria-labelledby="site-access-title"><h2 id="site-access-title">Dostęp do wszystkich stron</h2><p id="site-access-state" role="status">Sprawdzanie…</p><p>Zamknięcie obejmuje stronę główną, starą wersję, /genzie, galerię i gry. Wejście jest możliwe tylko po podaniu kodu administratora.</p><button id="site-access-toggle" type="button" disabled>Zamknij wszystkie strony</button><p><small>Blokada obejmuje stronę i tablicę. Publiczne pliki oraz repozytorium GitHub pozostają dostępne.</small></p></section><details id="admin" hidden><summary>Uczestnicy · kody i zawieszenia</summary><form id="issue"><label>Pseudonim osoby<input id="newnick" maxlength="24" required></label><button>Wygeneruj kod</button></form><output id="issued" aria-live="polite"></output><ul id="people"></ul></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><h2>Moderacja wiadomości</h2><div id="feed"></div><div><button id="prev">← Nowsze</button><span id="page"></span><button id="next">Starsze →</button></div></div><p id="board-status" role="status"></p></div><small class="icon-credit">Ikona klucza: <a href="http://www.famfamfam.com/lab/icons/silk/">Silk — Mark James</a> · <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a></small></main>
 <script>
 (() => {
   const el = id => document.getElementById(id);
@@ -35,6 +35,8 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
     el('feed').replaceChildren();
     el('message').value = '';
     el('admin').hidden = true;
+    el('site-access-panel').hidden=true;
+    el('site-access-toggle').disabled=true;
     el('issued').textContent = '';
     el('people').replaceChildren();
     draft = null;
@@ -54,6 +56,28 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
     return data;
   }
   function failure(e) { status(e instanceof TypeError ? 'Sprawdź połączenie z internetem.' : e.message); }
+  let siteClosed=false,siteBusy=false;
+  async function refreshSiteAccess(){
+    if(siteBusy||!session)return;
+    const token=session;
+    const data=await api('site_status',token);
+    if(token!==session||siteBusy)return;
+    el('site-access-panel').hidden=!data.admin;
+    if(!data.admin)return;
+    siteClosed=data.closed;
+    el('site-access-state').textContent=siteClosed?'Zamknięte — dostęp tylko dla administratora.':'Otwarte — globalna blokada jest wyłączona.';
+    el('site-access-toggle').textContent=siteClosed?'Otwórz wszystkie strony':'Zamknij wszystkie strony';
+    el('site-access-toggle').disabled=false;
+  }
+  el('site-access-toggle').onclick=async()=>{
+    if(siteBusy||!session)return;
+    siteBusy=true;el('site-access-toggle').disabled=true;
+    try{
+      const result=await api('site_set',session,siteClosed?'open':'closed');
+      status(result.closed?'Wszystkie strony zamknięte. Pozostali odwiedzający zobaczą blokadę w ciągu 15 sekund.':'Globalna blokada została wyłączona.');
+    }catch(error){failure(error);}
+    finally{siteBusy=false;await refreshSiteAccess().catch(failure);}
+  };
   let refreshVersion=0;
   async function refresh() {
     const version=++refreshVersion;
@@ -63,6 +87,7 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
     if (session!==token || version!==refreshVersion) return;
     el('identity').textContent = data.nickname;
     el('admin').hidden = !data.admin;
+    await refreshSiteAccess();
     const moderation = await api('moderate',token,String(offset));
     if(session!==token || version!==refreshVersion) return;
     el('prev').disabled=offset===0;
