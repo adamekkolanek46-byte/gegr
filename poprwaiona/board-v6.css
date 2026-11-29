@@ -69,3 +69,16 @@ button:disabled{opacity:.5;cursor:default!important}
 .login-masthead a:focus-visible,.login-masthead button:focus-visible,.login-masthead input:focus-visible{outline:3px solid #fff1ba;outline-offset:3px}
 header.shell{justify-content:flex-end;padding-block:14px}
 @media(max-width:560px){.login-masthead .top-account{flex-wrap:wrap;gap:16px;padding:20px 0}.login-masthead #login-box{width:100%;margin:0}.login-masthead .top-account form{grid-template-columns:minmax(0,1fr) auto}.login-masthead #account-bar{width:100%;margin:0;gap:12px}.masthead-brand{font-size:30px}.login-masthead .top-account input,.login-masthead .top-account button{height:38px}}
+
+.full-board{max-width:1050px;padding-top:48px!important}
+.full-board .board-title{font:bold clamp(36px,6vw,62px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:0}
+.highlights-section #compose,.highlights-section .feed-pages{display:none!important}
+#tablica.highlights-section #feed .social-post:nth-child(n){grid-column:auto;grid-row:auto}
+.highlight-badge{display:inline-block;margin-bottom:22px;padding:6px 10px;border-radius:5px;background:#e8ecf7;color:#3c527e;font:700 11px Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase}
+#tablica.highlights-section #feed .social-post:nth-child(2) .highlight-badge{background:#f6e8d2;color:#845f28}
+#tablica.highlights-section #feed .post-body{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.highlight-link{display:block;border-top:1px solid #e5e4dd;padding-top:15px;margin-top:8px;font-size:14px;font-weight:700;color:#4b547e}
+.highlight-link:hover{text-decoration:underline}
+.back-to-board{display:inline-block;margin:18px 0;text-decoration:underline}
+#feed[data-mode="profile"]~.feed-pages,#feed[data-mode="profile"]~#feed-empty{display:none!important}
+@media(max-width:700px){.highlights-section .heading .cta{width:100%;justify-content:center}.full-board{padding-top:30px!important}}
