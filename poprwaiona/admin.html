@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pl">
-<head><style id="genzie-gate-pending">body{visibility:hidden!important}</style><script src="/site-access.js?v=1"></script><noscript><style>body{visibility:visible!important}body>*{display:none!important}body:before{content:"Włącz JavaScript, aby sprawdzić dostęp do strony.";display:block;padding:32px;font:18px Arial}</style></noscript>
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f2e8">
@@ -13,11 +13,11 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
 </style>
 </head>
 <body>
-<header class="shell"><a class="logo" href="./" aria-label="Grupa Genzie">gg<b>.</b></a><nav aria-label="Menu"><a href="./#tablica">← Strona główna</a></nav></header>
+<header class="shell"><a class="logo" href="/genzie/" aria-label="Grupa Genzie">gg<b>.</b></a><nav aria-label="Menu"><a href="/genzie/">← Strona główna</a></nav></header>
 <main class="shell board" id="tablica"><div><h1>Administracja</h1><p>Zarządzanie dostępem i ogłoszeniami ekipy.</p></div>
 <div><form id="signin"><label>Kod administratora<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" autocomplete="current-password" required></label><button>Zaloguj się</button></form>
 
-<div id="members" hidden><div class="account"><strong id="identity"></strong><button id="leave">Wyloguj</button></div><section id="site-access-panel" class="account" hidden aria-labelledby="site-access-title"><h2 id="site-access-title">Dostęp do wszystkich stron</h2><p id="site-access-state" role="status">Sprawdzanie…</p><p>Zamknięcie obejmuje stronę główną, starą wersję, /genzie, galerię i gry. Wejście jest możliwe tylko po podaniu kodu administratora.</p><button id="site-access-toggle" type="button" disabled>Zamknij wszystkie strony</button><p><small>Blokada obejmuje stronę i tablicę. Publiczne pliki oraz repozytorium GitHub pozostają dostępne.</small></p></section><details id="admin" hidden><summary>Uczestnicy · kody i zawieszenia</summary><form id="issue"><label>Pseudonim osoby<input id="newnick" maxlength="24" required></label><button>Wygeneruj kod</button></form><output id="issued" aria-live="polite"></output><ul id="people"></ul></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><h2>Moderacja wiadomości</h2><div id="feed"></div><div><button id="prev">← Nowsze</button><span id="page"></span><button id="next">Starsze →</button></div></div><p id="board-status" role="status"></p></div><small class="icon-credit">Ikona klucza: <a href="http://www.famfamfam.com/lab/icons/silk/">Silk — Mark James</a> · <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a></small></main>
+<div id="members" hidden><div class="account"><strong id="identity"></strong><button id="leave">Wyloguj</button></div><details id="account-requests" open><summary>Prośby o założenie konta</summary><p>Akceptacja tworzy konto. Autor odbierze swój kod przy użyciu prywatnego klucza prośby.</p><div id="request-list"></div><p id="request-admin-status" role="status"></p><button id="requests-prev" type="button">← Nowsze</button><button id="requests-next" type="button">Starsze →</button></details><details id="admin" hidden><summary>Uczestnicy · kody i zawieszenia</summary><form id="issue"><label>Pseudonim osoby<input id="newnick" maxlength="24" required></label><button>Wygeneruj kod</button></form><output id="issued" aria-live="polite"></output><ul id="people"></ul></details><form id="compose"><label>Wiadomość publiczna<textarea id="message" rows="3" maxlength="500" required></textarea></label><button>Opublikuj na głównej</button></form><h2>Moderacja wiadomości</h2><div id="feed"></div><div><button id="prev">← Nowsze</button><span id="page"></span><button id="next">Starsze →</button></div></div><p id="board-status" role="status"></p></div><small class="icon-credit">Ikona klucza: <a href="http://www.famfamfam.com/lab/icons/silk/">Silk — Mark James</a> · <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a></small></main>
 <script>
 (() => {
   const el = id => document.getElementById(id);
@@ -35,8 +35,8 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
     el('feed').replaceChildren();
     el('message').value = '';
     el('admin').hidden = true;
-    el('site-access-panel').hidden=true;
-    el('site-access-toggle').disabled=true;
+    el('request-list').replaceChildren();
+    el('account-requests').hidden=true;
     el('issued').textContent = '';
     el('people').replaceChildren();
     draft = null;
@@ -56,28 +56,6 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
     return data;
   }
   function failure(e) { status(e instanceof TypeError ? 'Sprawdź połączenie z internetem.' : e.message); }
-  let siteClosed=false,siteBusy=false;
-  async function refreshSiteAccess(){
-    if(siteBusy||!session)return;
-    const token=session;
-    const data=await api('site_status',token);
-    if(token!==session||siteBusy)return;
-    el('site-access-panel').hidden=!data.admin;
-    if(!data.admin)return;
-    siteClosed=data.closed;
-    el('site-access-state').textContent=siteClosed?'Zamknięte — dostęp tylko dla administratora.':'Otwarte — globalna blokada jest wyłączona.';
-    el('site-access-toggle').textContent=siteClosed?'Otwórz wszystkie strony':'Zamknij wszystkie strony';
-    el('site-access-toggle').disabled=false;
-  }
-  el('site-access-toggle').onclick=async()=>{
-    if(siteBusy||!session)return;
-    siteBusy=true;el('site-access-toggle').disabled=true;
-    try{
-      const result=await api('site_set',session,siteClosed?'open':'closed');
-      status(result.closed?'Wszystkie strony zamknięte. Pozostali odwiedzający zobaczą blokadę w ciągu 15 sekund.':'Globalna blokada została wyłączona.');
-    }catch(error){failure(error);}
-    finally{siteBusy=false;await refreshSiteAccess().catch(failure);}
-  };
   let refreshVersion=0;
   async function refresh() {
     const version=++refreshVersion;
@@ -87,7 +65,8 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
     if (session!==token || version!==refreshVersion) return;
     el('identity').textContent = data.nickname;
     el('admin').hidden = !data.admin;
-    await refreshSiteAccess();
+    el('account-requests').hidden=!data.admin;
+    if(data.admin&&el('account-requests').open&&!el('account-requests').contains(document.activeElement))await refreshRequests();
     const moderation = await api('moderate',token,String(offset));
     if(session!==token || version!==refreshVersion) return;
     el('prev').disabled=offset===0;
@@ -266,6 +245,48 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
   });
   bind('prev','click',async()=>{offset=Math.max(0,offset-20);await refresh();});
   bind('next','click',async()=>{offset+=20;await refresh();});
+
+  let requestOffset=0,requestsBusy=false,requestLoading=false;
+  async function refreshRequests(){
+    if(!session||requestsBusy||requestLoading)return;
+    requestLoading=true;
+    const token=session;
+    try{
+      const data=await api('account_requests',token,String(requestOffset));
+      if(token!==session)return;
+      const labels={pending:'Oczekuje',approved:'Zaakceptowana',rejected:'Odrzucona'};
+      const fragment=document.createDocumentFragment();
+      for(const request of data.requests){
+        const row=document.createElement('article');row.className='account';
+        const title=document.createElement('strong'),info=document.createElement('p'),message=document.createElement('p');
+        title.textContent=request.nickname;info.textContent=labels[request.status]+' · '+new Date(request.created_at).toLocaleString('pl-PL');message.textContent=request.message||'Brak wiadomości.';message.style.whiteSpace='pre-wrap';
+        row.append(title,info,message);
+        if(request.status==='pending'){
+          const label=document.createElement('label'),note=document.createElement('textarea'),approve=document.createElement('button'),reject=document.createElement('button');
+          label.textContent='Odpowiedź dla autora (opcjonalnie)';note.maxLength=200;note.rows=2;label.append(note);
+          approve.type=reject.type='button';approve.textContent='Akceptuj i utwórz konto';reject.textContent='Odrzuć prośbę';
+          const decide=async action=>{
+            if(requestsBusy)return;requestsBusy=true;approve.disabled=reject.disabled=true;
+            try{
+              const result=await api('decide_account_request',session,JSON.stringify({action,note:note.value.trim()}),request.id);
+              el('request-admin-status').textContent=result.status==='approved'?'Konto zostało utworzone. Autor może odebrać kod.':'Prośba została odrzucona.';
+            }catch(error){el('request-admin-status').textContent=error.message;}
+            finally{requestsBusy=false;approve.disabled=reject.disabled=false;await refreshRequests();}
+          };
+          approve.onclick=()=>decide('approve');reject.onclick=()=>decide('reject');row.append(label,approve,reject);
+        }else if(request.decision_note){const note=document.createElement('p');note.textContent=request.decision_note;row.append(note);}
+        fragment.append(row);
+      }
+      el('request-list').replaceChildren(fragment);
+      if(!data.requests.length)el('request-list').textContent='Nie ma próśb na tej stronie.';
+      el('requests-prev').disabled=requestOffset===0;el('requests-next').disabled=data.requests.length<25;
+    }catch(error){el('request-admin-status').textContent=error.message;}
+    finally{requestLoading=false;}
+  }
+  el('account-requests').addEventListener('toggle',()=>{if(el('account-requests').open)refreshRequests();});
+  el('requests-prev').onclick=()=>{requestOffset=Math.max(0,requestOffset-25);refreshRequests();};
+  el('requests-next').onclick=()=>{requestOffset+=25;refreshRequests();};
+
   switchSession(session);
   refresh().catch(failure);
   setInterval(()=>{ if (!document.hidden && !el('feed').querySelector('details[open], .delete-confirm:not([hidden])') && !el('feed').contains(document.activeElement)) refresh().catch(failure); },15000);

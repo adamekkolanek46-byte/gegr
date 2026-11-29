@@ -1,11 +1,100 @@
-create table genzie_wall.site_settings (
-id boolean primary key default true check(id),
-closed boolean not null default false,
-updated_at timestamptz not null default now()
+create table genzie_wall.account_requests(
+id uuid primary key,
+receipt_hash bytea not null,
+nickname text not null check(length(nickname) between 1 and 24),
+message text not null default '' check(length(message)<=240),
+status text not null default 'pending' check(status in ('pending','approved','rejected')),
+decision_note text not null default '' check(length(decision_note)<=200),
+person_id uuid references genzie_wall.people(id),
+ip_hash bytea not null,
+created_at timestamptz not null default now(),
+decided_at timestamptz
 );
-alter table genzie_wall.site_settings enable row level security;
-revoke all on genzie_wall.site_settings from public,anon,authenticated;
-insert into genzie_wall.site_settings(id) values(true);
+create unique index account_requests_pending_nick on genzie_wall.account_requests(lower(nickname)) where status='pending';
+create index account_requests_created on genzie_wall.account_requests(created_at desc);
+create index account_requests_ip on genzie_wall.account_requests(ip_hash,created_at desc);
+alter table genzie_wall.account_requests enable row level security;
+revoke all on genzie_wall.account_requests from public,anon,authenticated;
+create function genzie_wall.handle_requests(op text,credential text,input_text text,request_id uuid)
+returns jsonb language plpgsql security definer set search_path='' as $body$
+declare
+r genzie_wall.account_requests%rowtype;
+p genzie_wall.people%rowtype;
+g genzie_wall.gate%rowtype;
+payload jsonb;
+requested_nick text;
+note text;
+action text;
+result jsonb;
+ip bytea;
+page_offset integer;
+begin
+if credential is null or length(credential)>128 or input_text is null or length(input_text)>500 then return '{"error":"invalid"}';end if;
+if op in ('request_account','request_status') then
+ if credential !~ '^[a-f0-9]{64}$' or request_id is null then return '{"error":"invalid"}';end if;
+ if op='request_account' then
+  begin payload:=input_text::jsonb;exception when others then return '{"error":"invalid"}';end;
+  requested_nick:=btrim(payload->>'nickname');note:=btrim(coalesce(payload->>'message',''));
+  if requested_nick is null or length(requested_nick) not between 1 and 24 or requested_nick ~ '[[:cntrl:]]' or length(note)>240 then return '{"error":"invalid"}';end if;
+  -- Serialize submissions to enforce rate limits and nickname reservation.
+  perform pg_advisory_xact_lock(714201);
+  select * into r from genzie_wall.account_requests where id=request_id;
+  if found then
+   if r.receipt_hash<>extensions.digest(credential,'sha256') then return '{"error":"denied"}';end if;
+   return jsonb_build_object('status',r.status,'nickname',r.nickname);
+  end if;
+  select * into strict g from genzie_wall.gate;
+  ip:=extensions.hmac(coalesce(nullif(current_setting('request.headers',true),'')::jsonb->>'x-forwarded-for','unknown'),g.secret,'sha256');
+  if (select count(*) from genzie_wall.account_requests where ip_hash=ip and created_at>now()-interval '1 hour')>=5
+   or (select count(*) from genzie_wall.account_requests where created_at>now()-interval '1 hour')>=100 then return '{"error":"request_limited"}';end if;
+  if exists(select from genzie_wall.people where active and lower(genzie_wall.people.nick)=lower(requested_nick))
+   or exists(select from genzie_wall.account_requests where status='pending' and lower(nickname)=lower(requested_nick)) then return '{"error":"taken"}';end if;
+  insert into genzie_wall.account_requests(id,receipt_hash,nickname,message,ip_hash)
+    values(request_id,extensions.digest(credential,'sha256'),requested_nick,note,ip);
+  return jsonb_build_object('status','pending','nickname',requested_nick);
+ end if;
+ select * into r from genzie_wall.account_requests where id=request_id and receipt_hash=extensions.digest(credential,'sha256');
+ if not found then return '{"error":"not_found"}';end if;
+ result:=jsonb_build_object('status',r.status,'nickname',r.nickname,'note',r.decision_note);
+ if r.status='approved' then
+  select * into p from genzie_wall.people where id=r.person_id and active and not admin;
+  if not found then return result||'{"status":"revoked"}'::jsonb;end if;
+  select * into strict g from genzie_wall.gate;
+  result:=result||jsonb_build_object('code',extensions.pgp_sym_decrypt(p.code_cipher,g.secret));
+ end if;
+ return result;
+end if;
+select people.* into p from genzie_wall.people people join genzie_wall.sessions s on s.person_id=people.id
+ where s.key=extensions.digest(credential,'sha256') and s.expires>now() and people.active and people.admin
+ and (people.suspended_until is null or people.suspended_until<=now());
+if not found then return '{"error":"denied"}';end if;
+if op='account_requests' then
+ if input_text !~ '^[0-9]{1,7}$' then return '{"error":"invalid"}';end if;
+ page_offset:=input_text::integer;
+ return jsonb_build_object('requests',(select coalesce(jsonb_agg(to_jsonb(a)),'[]'::jsonb) from
+ (select id,nickname,message,status,decision_note,created_at,decided_at from genzie_wall.account_requests
+ order by (status='pending') desc,created_at desc,id desc limit 25 offset page_offset) a));
+elsif op='decide_account_request' then
+ begin payload:=input_text::jsonb;exception when others then return '{"error":"invalid"}';end;
+ action:=payload->>'action';note:=btrim(coalesce(payload->>'note',''));
+ if action is null or action not in ('approve','reject') or length(note)>200 then return '{"error":"invalid"}';end if;
+ select * into r from genzie_wall.account_requests where id=request_id for update;
+ if not found then return '{"error":"not_found"}';end if;
+ if r.status<>'pending' then return jsonb_build_object('status',r.status);end if;
+ if action='approve' then
+  result:=genzie_wall.handle('issue',credential,r.nickname,null);
+  if result ? 'error' then return result;end if;
+  select * into strict g from genzie_wall.gate;
+  select * into strict p from genzie_wall.people where code_hash=extensions.hmac(result->>'code',g.secret,'sha256');
+  update genzie_wall.account_requests set status='approved',person_id=p.id,decision_note=note,decided_at=now() where id=request_id;
+ else
+  update genzie_wall.account_requests set status='rejected',decision_note=note,decided_at=now() where id=request_id;
+ end if;
+ return jsonb_build_object('status',case when action='approve' then 'approved' else 'rejected' end);
+end if;
+return '{"error":"invalid"}';
+end $body$;
+revoke all on function genzie_wall.handle_requests(text,text,text,uuid) from public,anon,authenticated;
 CREATE OR REPLACE FUNCTION genzie_wall.handle(op text, credential text, input_text text, request_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -29,24 +118,9 @@ declare
 begin
   if credential is null or length(credential)>128 or length(input_text)>(case when op='set_avatar' then 70000 when op='reply' then 4000 else 500 end) then return '{"error":"invalid"}'; end if;
 
-  if op in ('site_status','site_set') then
-    select p.* into person from genzie_wall.people p
-      join genzie_wall.sessions ss on ss.person_id=p.id
-      where ss.key=k and ss.expires>now() and p.active and p.admin
-      and (p.suspended_until is null or p.suspended_until<=now());
-    if op='site_set' then
-      if person.id is null then return '{"error":"denied"}'; end if;
-      if val is null or val not in ('open','closed') then return '{"error":"invalid"}'; end if;
-      update genzie_wall.site_settings set closed=(val='closed'),updated_at=now() where id;
-    end if;
-    return jsonb_build_object('closed',(select closed from genzie_wall.site_settings where id),
-      'admin',person.id is not null);
-  end if;
-  if op not in ('admin_login','logout') and (select closed from genzie_wall.site_settings where id)
-    and not exists(select from genzie_wall.sessions ss join genzie_wall.people p on p.id=ss.person_id
-      where ss.key=k and ss.expires>now() and p.active and p.admin
-      and (p.suspended_until is null or p.suspended_until<=now())) then
-    return '{"error":"maintenance"}';
+  if op='site_status' then return '{"closed":false,"admin":false}';end if;
+  if op in ('request_account','request_status','account_requests','decide_account_request') then
+    return genzie_wall.handle_requests(op,credential,input_text,request_id);
   end if;
   if op in ('login','admin_login') then
       select * into strict g from genzie_wall.gate for update;
@@ -218,4 +292,6 @@ coalesce((select av.avatar_data from genzie_wall.people av where av.id=p.author_
   return '{"ok":true}';
 end $function$
 ;
+-- Remove the global maintenance setting; homepage notice is independent.
+drop table genzie_wall.site_settings;
 notify pgrst,'reload schema';
