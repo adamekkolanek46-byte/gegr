@@ -48,34 +48,88 @@ function loadScript(src) {
   document.head.append(script);
  });
 }
+const albumList = $('member-albums');
+const albumView = $('member-album-view');
+const viewer = $('member-photo-viewer');
+const stage = $('member-photo-stage');
+let openAlbum = null, currentPhoto = 0;
+function closeAlbum() {
+ viewer.close();
+ openAlbum = null;
+ stage.replaceChildren();
+ albumView.replaceChildren();
+ albumView.hidden = true;
+ albumList.hidden = false;
+}
+function showPhoto(index) {
+ if (!openAlbum || index < 0 || index >= openAlbum.photos.length) return;
+ currentPhoto = index;
+ const image = new Image();
+ image.src = openAlbum.photos[index];
+ image.alt = openAlbum.title+' — zdjęcie '+(index+1);
+ stage.replaceChildren(image);
+ $('member-photo-title').textContent = openAlbum.title;
+ $('member-photo-position').textContent = (index+1)+' z '+openAlbum.photos.length;
+ $('member-photo-prev').disabled = index===0;
+ $('member-photo-next').disabled = index===openAlbum.photos.length-1;
+ if (!viewer.open) viewer.showModal();
+}
+function showAlbum(album, opener) {
+ openAlbum = album;
+ const back = button('← Wszystkie albumy',() => { closeAlbum(); opener.focus(); });
+ const title = document.createElement('h3');
+ title.textContent = album.title;
+ const grid = document.createElement('div');
+ grid.className = 'gallery-grid';
+ album.photos.forEach((photo,index) => {
+  const tile = button('',() => showPhoto(index));
+  tile.className = 'gallery-photo member-thumb';
+  tile.setAttribute('aria-label','Powiększ zdjęcie '+(index+1));
+  const image = new Image();
+  image.src = photo;
+  image.alt = '';
+  image.loading = 'lazy';
+  tile.append(image);
+  grid.append(tile);
+ });
+ albumView.replaceChildren(back,title,grid);
+ albumList.hidden = true;
+ albumView.hidden = false;
+ back.focus();
+}
+$('member-photo-prev').onclick = () => showPhoto(currentPhoto-1);
+$('member-photo-next').onclick = () => showPhoto(currentPhoto+1);
+viewer.addEventListener('close',() => { if (!viewer.open) stage.replaceChildren(); });
+viewer.addEventListener('keydown',event => {
+ if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+ event.preventDefault();
+ showPhoto(currentPhoto+(event.key==='ArrowLeft'?-1:1));
+});
 async function refresh() {
  const stamp = ++version;
+ closeAlbum();
  const [albums,friends] = await Promise.all([call('albums'),call('friends')]);
  if (stamp !== version || albums.me !== account?.id) return;
  const canEdit = !account.suspended_until;
  $('member-albums').replaceChildren(...albums.albums.map(album => {
   const row = document.createElement('article');
-  const pictures = document.createElement('div');
-  pictures.className = 'gallery-grid';
-  pictures.hidden = true;
+  row.className = 'member-album-card';
   const open = button(album.title,async () => {
-   if (!pictures.hidden) { pictures.hidden=true; pictures.replaceChildren(); return; }
    const response = await call('album_open','',album.id);
    if (version !== stamp) return;
    const opened = response.albums[0];
    if (!opened) throw Error('Ten album nie jest już dostępny.');
-   pictures.replaceChildren(...opened.photos.map((photo,index) => {
-    const image = new Image();
-    image.src = photo;
-    image.alt = album.title+' — zdjęcie '+(index+1);
-    image.loading = 'lazy';
-    image.style.width = '100%';
-    return image;
-   }));
-   pictures.hidden = false;
+   showAlbum(opened,open);
   });
-  open.setAttribute('aria-label','Otwórz album '+album.title);
-  row.append(open,' '+album.owner+' · '+album.count+' zdj. · '+(album.friendsOnly?'tylko znajomi':'zalogowani'));
+  open.className = 'member-album-open';
+  const icon = document.createElement('span');
+  icon.setAttribute('aria-hidden','true');
+  icon.className = 'member-album-icon';
+  icon.textContent = '▧';
+  open.prepend(icon);
+  const meta = document.createElement('small');
+  meta.textContent = album.owner+' · '+album.count+' zdj. · '+(album.friendsOnly?'tylko znajomi':'zalogowani');
+  row.append(open,meta);
   if (album.mine && canEdit) row.append(
    button(album.friendsOnly?'Udostępnij zalogowanym':'Ustaw: tylko znajomi',async () => {
     await call('album_visibility',album.friendsOnly?'members':'friends',album.id);
@@ -88,9 +142,9 @@ async function refresh() {
     }
    })
   );
-  row.append(pictures);
   return row;
  }));
+ if (!albums.albums.length) albumList.textContent = 'Brak albumów użytkowników.';
  $('friend-list').replaceChildren(...friends.people.map(person => {
   const row = document.createElement('li');
   row.dataset.nick = normalizeNick(person.nick);
@@ -141,6 +195,7 @@ window.addEventListener('genzie:account',event => {
  $('gallery-members').hidden = !account;
  $('gallery-locked').hidden = !!account;
  form.hidden = !account || !!account.suspended_until;
+ closeAlbum();
  $('member-albums').replaceChildren();
  $('friend-list').replaceChildren();
  report('');
