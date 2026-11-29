@@ -34,6 +34,26 @@ function loadScript(src) {
 }
 const albumList = $('member-albums');
 const albumView = $('member-album-view');
+const halloweenCover = $('halloween-cover');
+const halloweenAlbum = $('halloween');
+function hideHalloween() {
+ halloweenAlbum.hidden = true;
+ halloweenCover.hidden = false;
+ halloweenCover.setAttribute('aria-expanded','false');
+}
+halloweenCover.onclick = event => {
+ event.preventDefault();
+ closeAlbum();
+ albumList.hidden = true;
+ halloweenCover.hidden = true;
+ halloweenCover.setAttribute('aria-expanded','true');
+ halloweenAlbum.hidden = false;
+ $('halloween-back').focus();
+};
+$('halloween-back').onclick = () => {
+ closeAlbum();
+ halloweenCover.focus();
+};
 const viewer = $('member-photo-viewer');
 const stage = $('member-photo-stage');
 let openAlbum = null, currentPhoto = 0;
@@ -44,6 +64,7 @@ function closeAlbum() {
  albumView.replaceChildren();
  albumView.hidden = true;
  albumList.hidden = false;
+ hideHalloween();
 }
 function showPhoto(index) {
  if (!openAlbum || index < 0 || index >= openAlbum.photos.length) return;
@@ -79,6 +100,7 @@ function showAlbum(album, opener) {
  albumView.replaceChildren(back,title,grid);
  albumList.hidden = true;
  albumView.hidden = false;
+ halloweenCover.hidden = true;
  back.focus();
 }
 $('member-photo-prev').onclick = () => showPhoto(currentPhoto-1);
