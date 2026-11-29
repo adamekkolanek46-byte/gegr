@@ -5,6 +5,12 @@ const token = () => localStorage.getItem('genzie.board.session') || '';
 const report = message => { $('gallery-feedback').textContent = message; };
 let account, version = 0, halloween, pending = false;
 const form = $('new-album');
+const photoCount = $('album-photo-count');
+form.elements.photos.addEventListener('change', event => {
+ const count = event.target.files.length;
+ photoCount.textContent = count ? 'Wybrane zdjęcia: '+count+' z 8' : '';
+});
+form.addEventListener('reset', () => { photoCount.textContent = ''; });
 const button = (label, action) => {
  const item = document.createElement('button');
  item.type = 'button';
