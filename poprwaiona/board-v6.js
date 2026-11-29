@@ -3,6 +3,11 @@
 const $=id=>document.getElementById(id), key='genzie.board.session';
 let token=localStorage.getItem(key)||'', me=null, offset=0, busy=false, loading=false, draft=null;
 const cards=new Map();
+const mode=$('feed').dataset.mode||'board';
+const queryPost=new URLSearchParams(location.search).get('post');
+const selectedPost=mode==='board'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(queryPost||'')?queryPost:null;
+if(selectedPost){document.querySelector('.back-to-board').hidden=false;}
+
 let refreshAgain=false;
 const errors={bad_code:'Niepoprawny kod.',limited:'Za dużo prób. Spróbuj za 15 minut.',expired:'Zaloguj się ponownie.',suspended:'Konto jest zawieszone.',denied:'Brak uprawnień.',slow:'Odczekaj 3 sekundy przed kolejnym wpisem.',invalid:'Sprawdź wpisane dane.',not_found:'Ten wpis został usunięty.'};
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
@@ -22,7 +27,7 @@ async function api(op,credential=token,input_text='',request_id=null){
 const writable=()=>!!me&&!me.suspended_until;
 function account(){
  $('login-box').hidden=!!me;$('account-bar').hidden=!me;$('identity').textContent=me?.nickname||'';
- $('compose').hidden=!me;
+ $('compose').hidden=!me||mode!=='board'||!!selectedPost;
  for(const n of $('compose').querySelectorAll('textarea,button'))n.disabled=!writable();
  $('suspension-banner').hidden=!me?.suspended_until;
  if(me?.suspended_until)sessionStorage.setItem('genzie.until',me.suspended_until);else sessionStorage.removeItem('genzie.until');
@@ -47,6 +52,13 @@ function card(post){
  hint.setAttribute('role','status');input.rows=2;input.maxLength=500;input.required=true;input.placeholder='Napisz odpowiedź…';label.append(input);form.append(label,submit);
  login.type=older.type='button';login.onclick=loginNeeded;discussion.hidden=true;older.hidden=true;
  discussion.append(list,older,form,login,hint);actions.append(like,reply);row.append(head,body,note,counts,actions,discussion);
+ row.id='post-'+post.id;
+ if(mode==='highlights'){
+  const badge=el('div','highlight-badge',post.featured==='both'?'Najnowszy i najpopularniejszy':post.featured==='latest'?'Najnowszy wpis':'Najpopularniejszy wpis');
+  row.prepend(badge);
+  actions.hidden=true;discussion.hidden=true;
+  const link=el('a','highlight-link','Otwórz dyskusję →');link.href='./tablica.html?post='+encodeURIComponent(post.id)+'#post-'+post.id;row.append(link);
+ }
  let current=post,replyOffset=0,replyDraft=null,threadLoading=false,liking=false;const seen=new Set();
  async function thread(reset){
   if(threadLoading)return;threadLoading=true;older.disabled=true;hint.textContent='Wczytywanie odpowiedzi…';
@@ -63,7 +75,7 @@ function card(post){
   }catch(e){hint.textContent=e.message;}finally{threadLoading=false;older.disabled=false;}
  }
  function access(){like.disabled=liking||!!me?.suspended_until;form.hidden=!writable();login.hidden=!!me;if(me?.suspended_until)hint.textContent='Możesz czytać odpowiedzi. Publikowanie jest wstrzymane.';}
- function update(p){current=p;body.textContent=p.body;note.hidden=!p.admin_note;noteText.textContent=p.admin_note||'';counts.textContent=p.like_count+' polubień · '+p.reply_count+' odpowiedzi';like.textContent=p.liked?'♥ Lubisz to':'♡ Lubię to';like.classList.toggle('liked',p.liked);like.setAttribute('aria-pressed',String(p.liked));access();}
+ function update(p){current=p;if(mode==='highlights'){const badge=row.querySelector('.highlight-badge');if(badge)badge.textContent=p.featured==='both'?'Najnowszy i najpopularniejszy':p.featured==='latest'?'Najnowszy wpis':'Najpopularniejszy wpis';}body.textContent=p.body;note.hidden=!p.admin_note;noteText.textContent=p.admin_note||'';counts.textContent=p.like_count+' polubień · '+p.reply_count+' odpowiedzi';like.textContent=p.liked?'♥ Lubisz to':'♡ Lubię to';like.classList.toggle('liked',p.liked);like.setAttribute('aria-pressed',String(p.liked));access();}
  like.onclick=async()=>{if(liking||!loginNeeded())return;liking=true;access();try{await api(current.liked?'unlike':'like',token,'',post.id);await refresh();}catch(e){fail(e);}finally{liking=false;access();}};
  reply.onclick=()=>{discussion.hidden=!discussion.hidden;reply.setAttribute('aria-expanded',String(!discussion.hidden));if(!discussion.hidden){thread(true);if(writable())input.focus();}};
  older.onclick=()=>thread(false);
@@ -73,18 +85,25 @@ function card(post){
   try{await api('reply',token,JSON.stringify({post_id:post.id,body:text}),replyDraft.id);input.value='';replyDraft=null;await thread(true);await refresh();hint.textContent='Odpowiedź opublikowana.';}
   catch(e){hint.textContent=e.message;}finally{submit.disabled=!writable();}
  };
- update(post);return {row,update,access};
+ update(post);if(selectedPost===post.id){discussion.hidden=false;reply.setAttribute('aria-expanded','true');thread(true);}return {row,update,access};
 }
 async function refresh(){
  if(loading){refreshAgain=true;return;}if(busy)return;loading=true;const credential=token,page=offset;
  try{
-  const data=await api('timeline',credential,String(page));if(credential!==token||page!==offset)return;
+  const [data,extra]=await Promise.all([
+   api('timeline',credential,String(page)),
+   mode==='highlights'?api('highlights',''):selectedPost?api('entry',credential,'',selectedPost):Promise.resolve(null)
+  ]);
+  if(credential!==token||page!==offset)return;
+  if(extra)data.posts=extra.posts;
   me=data.me;if(token&&!me){token='';localStorage.removeItem(key);}account();
+  if(mode==='profile')return;
   const ids=new Set(data.posts.map(p=>p.id));
   for(const [id,c] of cards)if(!ids.has(id)){c.row.remove();cards.delete(id);}
   for(const p of data.posts){let c=cards.get(p.id);if(!c){c=card(p);cards.set(p.id,c);$('feed').append(c.row);}else c.update(p);}
   data.posts.forEach((p,i)=>{const row=cards.get(p.id).row;if($('feed').children[i]!==row)$('feed').insertBefore(row,$('feed').children[i]||null);});
-  $('feed-empty').hidden=!!data.posts.length;$('newer-posts').disabled=offset===0;$('older-posts').disabled=data.posts.length<6;$('feed-page').textContent='Strona '+(offset/6+1);
+  $('feed-empty').hidden=!!data.posts.length;
+  if(selectedPost&&!data.posts.length)$('feed-empty').textContent='Ten wpis został usunięty lub nie jest dostępny.';$('newer-posts').disabled=offset===0;$('older-posts').disabled=data.posts.length<6;$('feed-page').textContent='Strona '+(offset/6+1);
  }catch(e){fail(e);}finally{loading=false;if(refreshAgain){refreshAgain=false;refresh();}}
 }
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -127,5 +146,7 @@ if($('profiles')){
  $('edit').onsubmit=async e=>{e.preventDefault();if(!writable())return;const b=e.submitter;b.disabled=true;try{await api('edit_profile',token,$('color').value+'|'+$('bio').value.trim());status('Zapisano profil.');await profiles();}catch(e){fail(e);}finally{b.disabled=false;}};
 }
 window.addEventListener('storage',e=>{if(e.key===key){token=e.newValue||'';me=null;account();refresh();}});
+document.querySelector('.feed-pages').hidden=mode!=='board'||!!selectedPost;
+if(mode==='profile')$('feed-empty').hidden=true;
 account();refresh();setInterval(()=>{if(!document.hidden)refresh();},15000);
 })();
