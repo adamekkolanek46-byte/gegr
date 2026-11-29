@@ -9,6 +9,7 @@
 *{box-sizing:border-box}body{margin:0;padding:clamp(8px,4vw,48px);font:14px/1.55 Tahoma,Verdana,sans-serif;color:#142c45;background:repeating-linear-gradient(#cbd9e6 0 2px,#d4dfea 2px 4px)}
 header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px solid #536f92}header{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;background:linear-gradient(#4589d7,#174983 55%,#326399);color:white;border-radius:7px 7px 0 0}header a{color:white;font-weight:bold}.logo{font:italic bold 22px Georgia}main{padding:clamp(14px,4vw,34px);box-shadow:3px 4px 0 #9aabba}.board>div:first-child{border-left:5px solid #426b98;padding-left:13px;margin-bottom:24px}h1{font: bold clamp(23px,5vw,37px) Georgia;margin:0}p{margin:.5rem 0}form,details,.account{background:#fbfaf4;border:1px solid #94a6b5;padding:14px;margin:12px 0}label{display:grid;gap:5px;font-weight:bold}input,textarea{width:100%;padding:8px;border:1px inset #99a2af;font:inherit;background:white}button{margin:8px 4px 0 0;padding:6px 15px;border:1px solid #4f6782;border-radius:3px;background:linear-gradient(white,#d0d8df);box-shadow:inset 1px 1px white;color:#132c45;cursor:pointer;font:inherit}button:active{background:#c5d6e3}a{color:#164887}summary{font-weight:bold;cursor:pointer}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ba740d}#people{padding:0;list-style:none}#people li{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0;align-items:center;justify-content:space-between;border-bottom:1px dotted #99a7b5}#issued{display:block;overflow-wrap:anywhere}#feed article{background:#faf9f0;border-top:1px solid #abb8c4;padding:10px;overflow-wrap:anywhere}time{font-size:12px;margin-left:10px}#feed p{white-space:pre-wrap}[hidden]{display:none!important}
 .key-button{min-width:38px;min-height:32px;display:inline-flex;align-items:center;justify-content:center}.key-button img{image-rendering:pixelated}.member-code{font: bold 18px Consolas,monospace;letter-spacing:2px;padding:6px 10px;border:1px inset #a5a5a5;background:white;user-select:all}.icon-credit{display:block;margin-top:24px;font-size:10px;color:#53647a}
+.delete-confirm{padding:12px;background:#fff0d3;border:1px solid #ba9564;margin-top:10px}.admin-reply{padding:12px;margin:8px 0;background:#e8edf2;border:1px solid #acbaca}#feed details{margin:10px 0;padding:10px}#feed textarea{resize:vertical}#board-status{position:sticky;bottom:0;background:#ece9d8;padding:10px;border-top:1px solid #94a6b5}
 </style>
 </head>
 <body>
@@ -24,7 +25,7 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
   let session = localStorage.getItem(sessionKey) || '';
   let draft;
   let offset=0;
-  const errors = {code_unavailable:'Kod będzie dostępny po następnym zalogowaniu tej osoby.',denied:'Tylko dla administratora.',taken:'Ten pseudonim jest już używany.',bad_code:'Niepoprawny kod.', limited:'Zbyt wiele prób. Spróbuj za 15 minut.', invalid:'Sprawdź wpisane dane.', slow:'Odczekaj trzy sekundy przed następnym wpisem.', expired:'Sesja wygasła. Zaloguj się ponownie.'};
+  const errors = {not_found:'Ten wpis został już usunięty.',code_unavailable:'Kod będzie dostępny po następnym zalogowaniu tej osoby.',denied:'Tylko dla administratora.',taken:'Ten pseudonim jest już używany.',bad_code:'Niepoprawny kod.', limited:'Zbyt wiele prób. Spróbuj za 15 minut.', invalid:'Sprawdź wpisane dane.', slow:'Odczekaj trzy sekundy przed następnym wpisem.', expired:'Sesja wygasła. Zaloguj się ponownie.'};
   function status(message) { el('board-status').textContent = message; }
   function switchSession(token) {
     session = token;
@@ -53,15 +54,17 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
     return data;
   }
   function failure(e) { status(e instanceof TypeError ? 'Sprawdź połączenie z internetem.' : e.message); }
+  let refreshVersion=0;
   async function refresh() {
+    const version=++refreshVersion;
     const token = session;
     if (!token) return;
     const data = await api('list',token);
-    if (session!==token) return;
+    if (session!==token || version!==refreshVersion) return;
     el('identity').textContent = data.nickname;
     el('admin').hidden = !data.admin;
     const moderation = await api('moderate',token,String(offset));
-    if(session!==token) return;
+    if(session!==token || version!==refreshVersion) return;
     el('prev').disabled=offset===0;
     el('next').disabled=moderation.posts.length<20;
     el('page').textContent='Strona '+(offset/20+1);
@@ -74,15 +77,61 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
       time.dateTime = post.posted;
       time.textContent = new Date(post.posted).toLocaleString('pl-PL',{dateStyle:'short',timeStyle:'short'});
       body.textContent = post.body;
-      const remove=document.createElement('button');
-      remove.textContent='Usuń wiadomość';
-      remove.onclick=async()=>{
-        if(!confirm('Usunąć tę wiadomość od '+post.nickname+'?')) return;
-        remove.disabled=true;
-        try {await api('remove_post',session,'',post.id);status('Wiadomość usunięta.');await refresh();}
-        catch(e){failure(e);}finally{remove.disabled=false;}
+      const remove=document.createElement('button');remove.type='button';remove.textContent='Usuń wiadomość';
+      const confirmation=document.createElement('div');confirmation.className='delete-confirm';confirmation.hidden=true;
+      const yes=document.createElement('button'),no=document.createElement('button');
+      yes.type=no.type='button';yes.textContent='Tak, usuń wpis';no.textContent='Anuluj';
+      confirmation.append('Usunąć wpis razem z odpowiedziami i polubieniami?',yes,no);
+      remove.onclick=()=>{confirmation.hidden=false;remove.hidden=true;yes.focus();};
+      no.onclick=()=>{confirmation.hidden=true;remove.hidden=false;remove.focus();};
+      yes.onclick=async()=>{
+        yes.disabled=true;no.disabled=true;
+        try{
+          const result=await api('remove_post',session,'',post.id);
+          row.remove();status(result.removed?'Wiadomość została usunięta.':'Wiadomość była już usunięta.');
+          await refresh();
+        }catch(e){failure(e);}finally{yes.disabled=false;no.disabled=false;}
       };
-      row.append(name,time,body,remove);
+      const note=document.createElement('details'),summary=document.createElement('summary'),form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('textarea'),save=document.createElement('button'),noteStatus=document.createElement('p');
+      summary.textContent=post.admin_note?'Edytuj notatkę administratora':'Dodaj notatkę administratora';
+      label.textContent='Publiczna notatka przy tym wpisie';input.rows=3;input.maxLength=500;input.value=post.admin_note||'';label.append(input);
+      save.textContent='Zapisz notatkę';noteStatus.setAttribute('role','status');
+      form.append(label,save,noteStatus);note.append(summary,form);
+      form.onsubmit=async e=>{
+        e.preventDefault();save.disabled=true;
+        try{await api('note',session,input.value.trim(),post.id);noteStatus.textContent='Zapisano. Pusta notatka usuwa poprzednią.';summary.textContent=input.value.trim()?'Edytuj notatkę administratora':'Dodaj notatkę administratora';}
+        catch(e){noteStatus.textContent=e.message;}finally{save.disabled=false;}
+      };
+      const comments=document.createElement('details'),commentsTitle=document.createElement('summary'),commentList=document.createElement('div'),older=document.createElement('button');
+      commentsTitle.textContent='Odpowiedzi ('+post.reply_count+') · '+post.like_count+' polubień';
+      older.type='button';older.textContent='Starsze odpowiedzi';older.hidden=true;
+      let replyOffset=0;
+      async function loadComments(reset){
+        if(reset){replyOffset=0;commentList.replaceChildren();}
+        older.disabled=true;
+        try{
+          const data=await api('thread',session,String(replyOffset),post.id);
+          const fragment=document.createDocumentFragment();
+          for(const reply of data.replies){
+            const item=document.createElement('div'),author=document.createElement('strong'),text=document.createElement('p'),del=document.createElement('button'),cancel=document.createElement('button');
+            item.className='admin-reply';author.textContent=reply.nickname;text.textContent=reply.body;del.type=cancel.type='button';del.textContent='Usuń odpowiedź';cancel.textContent='Anuluj';cancel.hidden=true;
+            let armed=false;
+            cancel.onclick=()=>{armed=false;del.textContent='Usuń odpowiedź';cancel.hidden=true;};
+            del.onclick=async()=>{
+              if(!armed){armed=true;del.textContent='Potwierdź usunięcie odpowiedzi';cancel.hidden=false;return;}
+              del.disabled=true;cancel.disabled=true;
+              try{await api('remove_reply',session,'',reply.id);item.remove();status('Odpowiedź usunięta.');}
+              catch(e){failure(e);del.disabled=false;cancel.disabled=false;}
+            };
+            item.append(author,text,del,cancel);fragment.append(item);
+          }
+          commentList.prepend(fragment);replyOffset+=data.replies.length;older.hidden=data.replies.length<50;
+          if(!replyOffset)commentList.textContent='Brak odpowiedzi.';
+        }catch(e){failure(e);}finally{older.disabled=false;}
+      }
+      comments.addEventListener('toggle',()=>{if(comments.open)loadComments(true);});
+      older.onclick=()=>loadComments(false);comments.append(commentsTitle,commentList,older);
+      row.append(name,time,body,remove,confirmation,note,comments);
       return row;
     });
     el('feed').replaceChildren(...(posts.length ? posts : ['Jeszcze tu pusto. Dodaj pierwszy wpis.']));
@@ -194,6 +243,6 @@ header,main{width:min(860px,100%);margin:auto;background:#ece9d8;border:1px soli
   bind('next','click',async()=>{offset+=20;await refresh();});
   switchSession(session);
   refresh().catch(failure);
-  setInterval(()=>{ if (!document.hidden) refresh().catch(failure); },15000);
+  setInterval(()=>{ if (!document.hidden && !el('feed').querySelector('details[open], .delete-confirm:not([hidden])') && !el('feed').contains(document.activeElement)) refresh().catch(failure); },15000);
 })();
 </script></body></html>
