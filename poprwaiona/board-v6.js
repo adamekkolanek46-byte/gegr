@@ -177,11 +177,11 @@ if($('profiles')){
  async function profiles(){
   if(!writable())return;
   try{const data=await api('profiles'),colors={granat:'#283c66',las:'#385c49',wino:'#8c3e4d','śliwka':'#675481'};
-   $('directory').replaceChildren(...data.profiles.map(p=>{const c=el('article','profile');c.style.setProperty('--accent',colors[p.color]||colors.granat);const photo=el('b','profile-avatar');paintAvatar(photo,p.avatar,p.nick);c.append(photo,el('strong','',p.nick),el('p','',p.bio));if(p.id===data.me){$('color').value=p.color;$('bio').value=p.bio;}return c;}));
+   $('directory').replaceChildren(...data.profiles.map(p=>{const c=el('article','profile');c.style.setProperty('--accent',colors[p.color]||colors.granat);const photo=el('b','profile-avatar');paintAvatar(photo,p.avatar,p.nick);c.append(photo,el('strong','',p.nick),el('p','',p.bio));if(p.id===data.me&&$('edit')){$('color').value=p.color;$('bio').value=p.bio;}return c;}));
   }catch(e){fail(e);}
  }
  $('profiles').addEventListener('toggle',()=>{if($('profiles').open)profiles();});
- $('edit').onsubmit=async e=>{e.preventDefault();if(!writable())return;const b=e.submitter;b.disabled=true;try{await api('edit_profile',token,$('color').value+'|'+$('bio').value.trim());status('Zapisano profil.');await profiles();}catch(e){fail(e);}finally{b.disabled=false;}};
+ if($('edit'))$('edit').onsubmit=async e=>{e.preventDefault();if(!writable())return;const b=e.submitter;b.disabled=true;try{await api('edit_profile',token,$('color').value+'|'+$('bio').value.trim());status('Zapisano profil.');await profiles();}catch(e){fail(e);}finally{b.disabled=false;}};
 }
 
 if($('avatar-form')){
