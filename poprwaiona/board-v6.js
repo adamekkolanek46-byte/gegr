@@ -9,8 +9,17 @@ const selectedPost=mode==='board'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 if(selectedPost){document.querySelector('.back-to-board').hidden=false;}
 
 let refreshAgain=false;
-const errors={bad_code:'Niepoprawny kod.',limited:'Za dużo prób. Spróbuj za 15 minut.',expired:'Zaloguj się ponownie.',suspended:'Konto jest zawieszone.',denied:'Brak uprawnień.',slow:'Odczekaj 3 sekundy przed kolejnym wpisem.',invalid:'Sprawdź wpisane dane.',not_found:'Ten wpis został usunięty.'};
+const errors={invalid_image:'Wybierz poprawny obraz JPG, PNG lub WebP.',bad_code:'Niepoprawny kod.',limited:'Za dużo prób. Spróbuj za 15 minut.',expired:'Zaloguj się ponownie.',suspended:'Konto jest zawieszone.',denied:'Brak uprawnień.',slow:'Odczekaj 3 sekundy przed kolejnym wpisem.',invalid:'Sprawdź wpisane dane.',not_found:'Ten wpis został usunięty.'};
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
+function paintAvatar(target,src,name){
+ if(!target)return;
+ if(target.dataset.photo===(src||'')&&target.dataset.person===(name||''))return;
+ target.dataset.photo=src||'';target.dataset.person=name||'';target.replaceChildren();
+ if(src&&src.startsWith('data:image/jpeg;base64,')&&src.length<=70000){
+  const image=el('img');image.src=src;image.alt='';image.width=192;image.height=192;
+  image.onerror=()=>{target.textContent=Array.from(name||'?')[0].toUpperCase();};target.append(image);
+ }else target.textContent=Array.from(name||'?')[0].toUpperCase();
+}
 function status(s){$('board-status').textContent=s;}
 function fail(e){status(e.name==='TimeoutError'?'Serwer odpowiada zbyt długo. Spróbuj ponownie.':e.message);}
 async function api(op,credential=token,input_text='',request_id=null){
@@ -28,6 +37,10 @@ const writable=()=>!!me&&!me.suspended_until;
 function account(){
  $('login-box').hidden=!!me;$('account-bar').hidden=!me;$('identity').textContent=me?.nickname||'';
  $('compose').hidden=!me||mode!=='board'||!!selectedPost;
+ if($('avatar-form'))$('avatar-form').hidden=!writable();
+ if($('avatar-current'))paintAvatar($('avatar-current'),me?.avatar,me?.nickname);
+ if($('classic-name'))$('classic-name').textContent=me?.nickname||'Twój profil';
+ if($('classic-avatar'))paintAvatar($('classic-avatar'),me?.avatar,me?.nickname||'G');
  for(const n of $('compose').querySelectorAll('textarea,button'))n.disabled=!writable();
  $('suspension-banner').hidden=!me?.suspended_until;
  if(me?.suspended_until)sessionStorage.setItem('genzie.until',me.suspended_until);else sessionStorage.removeItem('genzie.until');
@@ -68,14 +81,14 @@ function card(post){
    for(const r of data.replies){
     if(seen.has(r.id))continue;seen.add(r.id);
     const item=el('div','reply-item'),when=el('time','',date(r.posted));when.dateTime=r.posted;
-    item.append(el('strong','',r.nickname),when,el('p','',r.body));fragment.append(item);
+    const replyAvatar=el('span','reply-avatar');paintAvatar(replyAvatar,r.avatar,r.nickname);item.append(replyAvatar,el('strong','',r.nickname),when,el('p','',r.body));fragment.append(item);
    }
    list.prepend(fragment);replyOffset+=data.replies.length;older.hidden=data.replies.length<50;
    hint.textContent=seen.size?'':'Jeszcze nie ma odpowiedzi.';
   }catch(e){hint.textContent=e.message;}finally{threadLoading=false;older.disabled=false;}
  }
  function access(){like.disabled=liking||!!me?.suspended_until;form.hidden=!writable();login.hidden=!!me;if(me?.suspended_until)hint.textContent='Możesz czytać odpowiedzi. Publikowanie jest wstrzymane.';}
- function update(p){current=p;if(mode==='highlights'){const badge=row.querySelector('.highlight-badge');if(badge)badge.textContent=p.featured==='both'?'Najnowszy i najpopularniejszy':p.featured==='latest'?'Najnowszy wpis':'Najpopularniejszy wpis';}body.textContent=p.body;note.hidden=!p.admin_note;noteText.textContent=p.admin_note||'';counts.textContent=p.like_count+' polubień · '+p.reply_count+' odpowiedzi';like.textContent=p.liked?'♥ Lubisz to':'♡ Lubię to';like.classList.toggle('liked',p.liked);like.setAttribute('aria-pressed',String(p.liked));access();}
+ function update(p){current=p;paintAvatar(avatar,p.avatar,p.nickname);if(mode==='highlights'){const badge=row.querySelector('.highlight-badge');if(badge)badge.textContent=p.featured==='both'?'Najnowszy i najpopularniejszy':p.featured==='latest'?'Najnowszy wpis':'Najpopularniejszy wpis';}body.textContent=p.body;note.hidden=!p.admin_note;noteText.textContent=p.admin_note||'';counts.textContent=p.like_count+' polubień · '+p.reply_count+' odpowiedzi';like.textContent=p.liked?'♥ Lubisz to':'♡ Lubię to';like.classList.toggle('liked',p.liked);like.setAttribute('aria-pressed',String(p.liked));access();}
  like.onclick=async()=>{if(liking||!loginNeeded())return;liking=true;access();try{await api(current.liked?'unlike':'like',token,'',post.id);await refresh();}catch(e){fail(e);}finally{liking=false;access();}};
  reply.onclick=()=>{discussion.hidden=!discussion.hidden;reply.setAttribute('aria-expanded',String(!discussion.hidden));if(!discussion.hidden){thread(true);if(writable())input.focus();}};
  older.onclick=()=>thread(false);
@@ -139,12 +152,57 @@ if($('profiles')){
  async function profiles(){
   if(!writable())return;
   try{const data=await api('profiles'),colors={granat:'#283c66',las:'#385c49',wino:'#8c3e4d','śliwka':'#675481'};
-   $('directory').replaceChildren(...data.profiles.map(p=>{const c=el('article','profile');c.style.setProperty('--accent',colors[p.color]||colors.granat);c.append(el('b','',Array.from(p.nick)[0].toUpperCase()),el('strong','',p.nick),el('p','',p.bio));if(p.id===data.me){$('color').value=p.color;$('bio').value=p.bio;}return c;}));
+   $('directory').replaceChildren(...data.profiles.map(p=>{const c=el('article','profile');c.style.setProperty('--accent',colors[p.color]||colors.granat);const photo=el('b','profile-avatar');paintAvatar(photo,p.avatar,p.nick);c.append(photo,el('strong','',p.nick),el('p','',p.bio));if(p.id===data.me){$('color').value=p.color;$('bio').value=p.bio;}return c;}));
   }catch(e){fail(e);}
  }
  $('profiles').addEventListener('toggle',()=>{if($('profiles').open)profiles();});
  $('edit').onsubmit=async e=>{e.preventDefault();if(!writable())return;const b=e.submitter;b.disabled=true;try{await api('edit_profile',token,$('color').value+'|'+$('bio').value.trim());status('Zapisano profil.');await profiles();}catch(e){fail(e);}finally{b.disabled=false;}};
 }
+
+if($('avatar-form')){
+ let pending='',owner='',selection=0;
+ const file=$('avatar-file'),save=$('avatar-save'),preview=$('avatar-preview'),hint=$('avatar-status'),remove=$('avatar-remove');
+ file.onchange=async()=>{
+  const version=++selection;pending='';save.disabled=true;preview.hidden=true;
+  const chosen=file.files[0];if(!chosen)return;
+  if(!writable()){hint.textContent='Zaloguj się, aby zmienić zdjęcie.';return;}
+  if(!['image/jpeg','image/png','image/webp'].includes(chosen.type)){hint.textContent='Wybierz JPG, PNG lub WebP.';return;}
+  if(chosen.size>10*1024*1024){hint.textContent='Plik może mieć maksymalnie 10 MB.';return;}
+  hint.textContent='Przygotowuję podgląd…';owner=me.id;
+  const url=URL.createObjectURL(chosen),image=new Image();
+  try{
+   image.src=url;await image.decode();if(version!==selection)return;
+   const size=Math.min(image.naturalWidth,image.naturalHeight);
+   if(!size)throw Error('Nie można odczytać obrazu.');
+   const canvas=document.createElement('canvas');canvas.width=192;canvas.height=192;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,192,192);
+   ctx.drawImage(image,(image.naturalWidth-size)/2,(image.naturalHeight-size)/2,size,size,0,0,192,192);
+   pending=canvas.toDataURL('image/jpeg',.82);
+   if(pending.length>66000)pending=canvas.toDataURL('image/jpeg',.6);
+   if(pending.length>66000)throw Error('Zbyt duży obraz.');
+   preview.src=pending;preview.hidden=false;save.disabled=false;
+   hint.textContent='Podgląd gotowy. Zapisz, aby ustawić zdjęcie profilowe.';
+  }catch(e){if(version===selection){pending='';hint.textContent='Nie udało się odczytać zdjęcia. Wybierz inny plik.';}}
+  finally{URL.revokeObjectURL(url);}
+ };
+ $('avatar-form').onsubmit=async e=>{
+  e.preventDefault();if(!pending||save.disabled||!writable())return;
+  if(owner!==me.id){pending='';hint.textContent='Wybierz zdjęcie ponownie dla tego konta.';return;}
+  const credential=token;save.disabled=true;remove.disabled=true;file.disabled=true;
+  try{
+   await api('set_avatar',credential,pending);if(token!==credential)return;
+   me.avatar=pending;account();hint.textContent='Zdjęcie profilowe zapisane.';pending='';preview.hidden=true;file.value='';
+   await refresh();if($('profiles')?.open){$('profiles').open=false;$('profiles').open=true;}
+  }catch(e){hint.textContent=e.message;}finally{save.disabled=!pending;remove.disabled=false;file.disabled=false;}
+ };
+ remove.onclick=async()=>{
+  if(!writable()||remove.disabled)return;
+  const credential=token;remove.disabled=true;
+  try{await api('set_avatar',credential,'');if(token!==credential)return;me.avatar='';pending='';selection++;file.value='';preview.hidden=true;save.disabled=true;account();hint.textContent='Zdjęcie usunięte.';await refresh();if($('profiles')?.open){$('profiles').open=false;$('profiles').open=true;}}
+  catch(e){hint.textContent=e.message;}finally{remove.disabled=false;}
+ };
+}
+
 window.addEventListener('storage',e=>{if(e.key===key){token=e.newValue||'';me=null;account();refresh();}});
 document.querySelector('.feed-pages').hidden=mode!=='board'||!!selectedPost;
 if(mode==='profile')$('feed-empty').hidden=true;
