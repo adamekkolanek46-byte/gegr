@@ -42,3 +42,12 @@ button:disabled{opacity:.5;cursor:default!important}
 .login-spinner{display:inline-block;width:36px;height:36px;border:4px solid #d1d8df;border-top-color:#3a6ca1;border-radius:50%;animation:login-spin .8s linear infinite}
 @keyframes login-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.login-spinner{animation:none}}
 @media(max-width:700px){#tablica #feed{grid-template-columns:1fr}#tablica #feed .social-post:nth-child(n){grid-column:auto;grid-row:auto}.social-compose,#tablica #feed .social-post{padding:17px}.feed-pages{gap:10px}}
+
+.welcome-progress{border:1px solid #dedee8;border-radius:22px;padding:36px 28px;background:#fffefa;animation:welcome-in .24s ease-out}
+.welcome-progress h2{font-size:26px;margin:20px 0 26px;color:#292d50}
+.welcome-avatar{display:grid;place-items:center;width:68px;height:68px;margin:auto;border-radius:50%;background:#e8e9f5;color:#464e7d;font:bold 28px Arial,sans-serif}
+.welcome-bar{display:block;position:relative;overflow:hidden;height:4px;border-radius:4px;background:#ececf2}
+.welcome-bar::after{content:"";display:block;height:100%;background:#7d88b1;transform-origin:left;animation:welcome-fill 2s linear forwards}
+@keyframes welcome-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes welcome-in{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.welcome-progress,.welcome-bar::after{animation:none}}
