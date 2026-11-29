@@ -1,0 +1,44 @@
+
+[hidden]{display:none!important}
+.top-account{padding:14px 0;border-bottom:1px solid #d5d1c8;font:14px/1.5 Arial,sans-serif}
+.top-account details{padding:0;border:0;margin:0;max-width:420px}
+.top-account summary{cursor:pointer;font-weight:bold;display:flex;gap:32px;width:fit-content;padding:12px 18px;background:#252950;color:white;border-radius:8px}
+.top-account form{display:grid;gap:12px;margin-top:14px;padding:18px;border:1px solid #d5d1c8;border-radius:10px;background:#fffdf8}
+.top-account label,.social-compose label,.reply-form label{display:grid;gap:8px;font-weight:bold}
+.top-account input,.top-account button,.social-compose textarea,.social-compose button,.social-post button,.reply-form textarea,.feed-pages button{font:inherit;padding:10px 14px;border:1px solid #cbcdd6;border-radius:8px}
+.top-account button,.social-compose button,.reply-form button{background:#343d75;color:white;cursor:pointer}
+.top-account input{width:100%}
+#account-bar{display:flex;align-items:center;flex-wrap:wrap;gap:16px}#account-bar a{text-decoration:underline}#account-bar button{margin-left:auto}
+#tablica.board{display:block}
+.social-compose{display:grid;gap:14px;border:1px solid #d6d5d0;background:#fffdf8;border-radius:14px;padding:22px;max-width:720px;margin:24px 0}
+.social-compose button{justify-self:end}.social-compose textarea,.reply-form textarea{width:100%;resize:vertical;background:white;color:#252940}
+#tablica #feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start;margin-top:24px}
+#tablica #feed .social-post{padding:22px;border:1px solid #d8d8d2;border-radius:16px;background:#fffefa;box-shadow:0 4px 14px #23263d05;overflow-wrap:anywhere}
+#tablica #feed .social-post:nth-child(-n+3){grid-column:1}#tablica #feed .social-post:nth-child(n+4){grid-column:2}
+#tablica #feed .social-post:nth-child(3n+1){grid-row:1}#tablica #feed .social-post:nth-child(3n+2){grid-row:2}#tablica #feed .social-post:nth-child(3n){grid-row:3}
+.post-head{display:flex;gap:12px;align-items:center}
+.post-avatar{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:50%;background:#e7e8f2;color:#3f4978;font-weight:bold}
+#tablica #feed .post-time{display:block;margin:4px 0 0;font:12px Arial,sans-serif;color:#737481}
+#tablica #feed .post-body{font:16px/1.65 Arial,sans-serif;margin:20px 0;white-space:pre-wrap;color:#2d3042}
+.admin-note{background:#fff3cd;border-left:3px solid #c18f28;padding:12px 14px;margin:16px 0;color:#6d501b;font:13px/1.6 Arial,sans-serif}
+.admin-note strong{font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+#tablica #feed .admin-note p{margin:5px 0 0;white-space:pre-wrap}
+.post-counts{font:12px Arial,sans-serif;color:#7b7c87;padding-bottom:12px}
+.post-actions{display:flex;gap:8px;padding-top:10px;border-top:1px solid #ebebe5}
+.social-post .post-actions button{flex:1;background:transparent;color:#555c72;border:0;cursor:pointer;font-weight:bold}
+.social-post .post-actions button:hover{background:#f0f1f8}.social-post .post-actions .liked{color:#854867;background:#f9edf2}
+.discussion{border-top:1px solid #ebebe5;margin-top:12px;padding-top:14px}
+.reply-item{padding:12px;background:#f1f2f6;border-radius:12px;margin:0 0 10px;font:13px/1.5 Arial,sans-serif}
+#tablica #feed .reply-item time{display:block;margin:3px 0;color:#7a7e8d;font-size:11px}#tablica #feed .reply-item p{white-space:pre-wrap;margin:6px 0 0}
+.reply-form{display:grid;gap:10px;margin-top:16px;font-size:13px}.reply-form button{justify-self:end}
+.reply-hint{font-size:12px;color:#777b8c}
+.social-post .reply-login,.social-post .older-replies{background:none;color:#434a75;border:0;font-size:12px;cursor:pointer;padding:8px 0}
+.feed-pages{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:26px;font-size:13px}
+.feed-pages button{background:#fffdf8;cursor:pointer;color:#3d4663}
+button:disabled{opacity:.5;cursor:default!important}
+.social-post button:focus-visible,.top-account input:focus-visible,textarea:focus-visible{outline:3px solid #8b98bf;outline-offset:3px}
+.login-progress{max-width:360px;width:calc(100% - 40px);padding:32px;text-align:center;border:1px solid #8999a9;border-radius:8px;background:#faf9f3;color:#18334c;box-shadow:0 12px 48px #0004}
+.login-progress::backdrop{background:#15223799;backdrop-filter:blur(3px)}.login-progress h2{font:700 23px Arial,sans-serif;letter-spacing:0}
+.login-spinner{display:inline-block;width:36px;height:36px;border:4px solid #d1d8df;border-top-color:#3a6ca1;border-radius:50%;animation:login-spin .8s linear infinite}
+@keyframes login-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.login-spinner{animation:none}}
+@media(max-width:700px){#tablica #feed{grid-template-columns:1fr}#tablica #feed .social-post:nth-child(n){grid-column:auto;grid-row:auto}.social-compose,#tablica #feed .social-post{padding:17px}.feed-pages{gap:10px}}
