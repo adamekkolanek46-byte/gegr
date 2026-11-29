@@ -57,10 +57,15 @@ header.shell{position:sticky;top:0;z-index:4;background:var(--paper)}
 #tablica #feed time{display:block;margin:.25rem 0;font-size:.8rem}
 #suspension-banner{padding:12px 5%;background:#fff0cc;color:#713e16;border-bottom:1px solid #dfb66b;font:15px/1.5 Arial,sans-serif}#suspension-banner[hidden]{display:none}#suspension-banner a{margin-left:10px;text-decoration:underline;font-weight:bold}
 </style>
-<link rel="stylesheet" href="./board-v6.css?v=7"></head>
+<link rel="stylesheet" href="./board-v6.css?v=8"></head>
 <body>
+<div class="login-masthead"><div class="top-account shell">
+<a class="masthead-brand" href="./" aria-label="Grupa Genzie — strona główna">grupa genzie<span>.</span></a>
+<div id="login-box"><form id="signin"><label>Twój kod dostępu<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,12}" maxlength="12" autocomplete="current-password" required aria-describedby="login-help"></label><button type="submit">Zaloguj się</button><small id="login-help">Kod otrzymasz od administratora.</small></form></div>
+<div id="account-bar" hidden><span>Witaj, <strong id="identity"></strong></span><a href="./panel.html?v=8">Mój profil</a><button id="leave" type="button">Wyloguj</button></div>
+</div></div>
 <aside id="suspension-banner" hidden role="status"><strong>Jesteś zablokowany.</strong> <a href="./zawieszenie.html?v=3">Sprawdź powód →</a></aside>
-<header class="shell"><a class="logo" href="./" aria-label="Grupa Genzie">gg<b>.</b></a><nav aria-label="Menu"><a href="#start">Start</a><a href="#tablica">Tablica</a><a href="#album">Album</a><a href="#kontakt">Kontakt</a></nav></header><div class="top-account shell"><details id="login-box"><summary>Zaloguj się kodem →</summary><form id="signin"><label>Twój kod dostępu<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,12}" maxlength="12" autocomplete="current-password" required></label><button type="submit">Zaloguj się</button><small>Kod i pseudonim otrzymasz od administratora.</small></form></details><div id="account-bar" hidden><span>Zalogowano jako <strong id="identity"></strong></span><a href="./panel.html?v=6">Mój profil</a><button id="leave" type="button">Wyloguj</button></div></div>
+<header class="shell"><nav aria-label="Menu"><a href="#start">Start</a><a href="#tablica">Tablica</a><a href="#album">Album</a><a href="#kontakt">Kontakt</a></nav></header>
 <main>
 <section class="hero shell" id="start"><div><h1><span>grupa</span>genzie.</h1><p>Zdjęcia z naszych spotkań i link do grupy na Messengerze.</p><a class="cta" href="/gallery.html">Otwórz galerię <span aria-hidden="true">↗</span></a></div>
 <figure class="cover"><a href="/halloween/zdjecie-1.jpg" aria-label="Powiększ zdjęcie z Halloween"><img fetchpriority="high" width="700" height="550" style="height:auto" src="/halloween/zdjecie-1.jpg" alt="Zdjęcie z albumu Halloween"></a><figcaption>Halloween <small>30.10.2026</small></figcaption></figure></section>
