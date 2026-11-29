@@ -66,3 +66,20 @@ time { display: inline-block; margin-inline-start: 10px; font-size: .85rem; }
   .admin-sidebar { position: static; }
   .admin-shortcuts { display: flex; flex-wrap: wrap; }
 }
+/* Dashboard navigation and summaries */
+body { background: #edf2fa; }
+header.shell { background: #173b78; min-height: 62px; }
+main { padding-top: 32px; }
+.admin-sidebar { background: #19375f; color: #fff; border-color: #19375f; }
+.account span { color: #c3d4ec; }
+.admin-sidebar .account { border-color: #436086; }
+.admin-shortcuts button { color: #f3f7ff; }
+.admin-shortcuts button:hover:not(:disabled) { background: #304f7b; }
+.admin-shortcuts button[aria-pressed="true"] { background: #dce9ff; color: #193e83; }
+.dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(155px,1fr)); gap: 12px; }
+.dashboard-grid button { margin: 0; padding: 18px; background: #f1f6ff; text-align: left; }
+.dashboard-grid strong, .dashboard-grid span { display: block; }
+.dashboard-grid strong { color: #254d98; font-size: 1.9rem; line-height: 1.2; margin-bottom: 6px; }
+.admin-photo { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.admin-photo input { width: min(100%, 330px); min-width: 0; }
+#people-filter { max-width: 340px; }
