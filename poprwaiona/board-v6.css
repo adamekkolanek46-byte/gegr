@@ -82,3 +82,16 @@ header.shell{justify-content:flex-end;padding-block:14px}
 .back-to-board{display:inline-block;margin:18px 0;text-decoration:underline}
 #feed[data-mode="profile"]~.feed-pages,#feed[data-mode="profile"]~#feed-empty{display:none!important}
 @media(max-width:700px){.highlights-section .heading .cta{width:100%;justify-content:center}.full-board{padding-top:30px!important}}
+
+.post-avatar,.reply-avatar,.profile-avatar,.avatar-current{overflow:hidden}
+.post-avatar img,.reply-avatar img,.profile-avatar img,.avatar-current img{width:100%;height:100%;object-fit:cover;display:block}
+.reply-avatar{float:left;display:grid;place-items:center;width:30px;height:30px;margin:0 9px 5px 0;border-radius:50%;background:#dce0eb;font-weight:bold}
+.reply-item{display:flow-root}
+.avatar-editor{max-width:620px;border:1px solid #d7d9df;padding:24px;margin:24px 0;background:#fffefa;border-radius:12px;display:grid;gap:16px}
+.avatar-editor h2{font:bold 23px Arial,sans-serif;letter-spacing:0}.avatar-editor p{font-size:13px;color:#747b8d;margin:6px 0}
+.avatar-editor label{display:grid;gap:8px;font-size:14px}
+.avatar-preview-row{display:flex;align-items:center;gap:18px}
+.avatar-current,#avatar-preview{display:grid;place-items:center;width:96px;height:96px;border-radius:12px;background:#e6e9f2;font:bold 32px Arial;color:#405078}
+.avatar-editor button,.avatar-editor input{font:14px Arial;padding:10px 14px;border:1px solid #c9cdd8;border-radius:5px}.avatar-editor button{cursor:pointer;margin-right:8px;background:#3c5386;color:white}
+#avatar-remove{background:white;color:#526079}
+@media(max-width:500px){.avatar-editor{padding:16px}.avatar-editor input{max-width:100%}}
