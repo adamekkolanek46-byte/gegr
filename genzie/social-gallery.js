@@ -189,6 +189,14 @@ form.onsubmit = async event => {
  } catch (error) { report(error.message); }
  finally { pending=false; submit.disabled=false; }
 };
+function openFriendsFromLink() {
+ if (location.hash!=='#friend-panel' || !account) return;
+ const panel = $('friend-panel');
+ panel.open = true;
+ panel.scrollIntoView({block:'start'});
+ friendSearch.focus({preventScroll:true});
+}
+window.addEventListener('hashchange',openFriendsFromLink);
 window.addEventListener('genzie:account',event => {
  account = event.detail;
  version++;
@@ -206,6 +214,7 @@ window.addEventListener('genzie:account',event => {
   form.reset();
   return;
  }
+ openFriendsFromLink();
  for (const image of document.querySelectorAll('img[data-src]')) image.src = image.dataset.src;
  halloween ||= loadScript('/halloween/media.js').then(() => loadScript('/genzie/gallery.js?v=12')).catch(error => {
   halloween = null;

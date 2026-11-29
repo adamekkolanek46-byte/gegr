@@ -5,6 +5,14 @@ let token=localStorage.getItem(key)||'', me=null, offset=0, busy=false, loading=
 const cards=new Map();
 const classic=document.body.classList.contains('classic');
 const mode=$('feed').dataset.mode||'board';
+const searchField=$('post-search');
+const searchQuery=mode==='board'&&searchField?(new URLSearchParams(location.search).get('q')||'').trim().slice(0,80):'';
+if(searchQuery)searchField.value=searchQuery;
+async function searchPosts(credential,start_at){
+ const response=await fetch('https://hldahabandnjzgympxlf.supabase.co/rest/v1/rpc/genzie_search_posts',{method:'POST',cache:'no-store',headers:{apikey:'sb_publishable_R7nCOfJydmt6Qw6pet9KMA_TE0KJo3I','Content-Type':'application/json'},body:JSON.stringify({credential,search_text:searchQuery,start_at}),signal:AbortSignal.timeout(20000)});
+ if(!response.ok)throw Error('Nie udało się wyszukać postów.');
+ return response.json();
+}
 const queryPost=new URLSearchParams(location.search).get('post');
 const selectedPost=mode==='board'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(queryPost||'')?queryPost:null;
 if(selectedPost){document.querySelector('.back-to-board').hidden=false;}
@@ -122,8 +130,8 @@ async function refresh(){
  if(loading){refreshAgain=true;return;}if(busy)return;loading=true;const credential=token,page=offset;
  try{
   const [data,extra]=await Promise.all([
-   api('timeline',credential,String(page)),
-   mode==='highlights'?api('highlights',''):selectedPost?api('entry',credential,'',selectedPost):Promise.resolve(null)
+   api('timeline',credential,String(searchQuery?0:page)),
+   mode==='highlights'?api('highlights',''):selectedPost?api('entry',credential,'',selectedPost):searchQuery?searchPosts(credential,page):Promise.resolve(null)
   ]);
   if(credential!==token||page!==offset)return;
   if(extra)data.posts=extra.posts;
@@ -134,7 +142,8 @@ async function refresh(){
   for(const p of data.posts){let c=cards.get(p.id);if(!c){c=card(p);cards.set(p.id,c);$('feed').append(c.row);}else c.update(p);}
   data.posts.forEach((p,i)=>{const row=cards.get(p.id).row;if($('feed').children[i]!==row)$('feed').insertBefore(row,$('feed').children[i]||null);});
   $('feed-empty').hidden=!!data.posts.length;
-  if(selectedPost&&!data.posts.length)$('feed-empty').textContent='Ten wpis został usunięty lub nie jest dostępny.';$('newer-posts').disabled=offset===0;$('older-posts').disabled=data.posts.length<6;$('feed-page').textContent='Strona '+(offset/6+1);
+  if(searchQuery&&!selectedPost)$('feed-empty').textContent='Brak postów pasujących do wyszukiwania.';
+  if(selectedPost&&!data.posts.length)$('feed-empty').textContent='Ten wpis został usunięty lub nie jest dostępny.';$('newer-posts').disabled=offset===0;$('older-posts').disabled=data.posts.length<6;$('feed-page').textContent=(searchQuery&&!selectedPost?'Wyniki · strona ':'Strona ')+(offset/6+1);
  }catch(e){fail(e);}finally{loading=false;if(refreshAgain){refreshAgain=false;refresh();}}
 }
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
