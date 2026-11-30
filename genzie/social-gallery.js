@@ -120,14 +120,24 @@ async function refresh() {
  $('member-albums').replaceChildren(...albums.albums.map(album => {
   const row = document.createElement('article');
   row.className = 'member-album-card';
-  const open = button(album.title,async () => {
-   const response = await call('album_open','',album.id);
-   if (version !== stamp) return;
-   const opened = response.albums[0];
-   if (!opened) throw Error('Ten album nie jest już dostępny.');
-   showAlbum(opened,open);
-  });
-  open.className = 'album-cover member-album-open';
+  const open = document.createElement('a');
+  open.className = 'album-cover';
+  open.href = '#member-album-view';
+  open.setAttribute('aria-controls','member-album-view');
+  let opening = false;
+  open.onclick = async event => {
+   event.preventDefault();
+   if (opening) return;
+   opening = true;
+   try {
+    const response = await call('album_open','',album.id);
+    if (version !== stamp) return;
+    const opened = response.albums[0];
+    if (!opened) throw Error('Ten album nie jest już dostępny.');
+    showAlbum(opened,open);
+   } catch (error) { report(error.message); }
+   finally { opening = false; }
+  };
   const frame = document.createElement('span');
   frame.className = 'album-stack';
   if (album.cover) {
@@ -149,11 +159,22 @@ async function refresh() {
   const meta = document.createElement('small');
   title.textContent = album.title;
   author.textContent = album.owner;
-  meta.textContent = album.count+' zdj. · '+(album.friendsOnly?'tylko znajomi':'zalogowani');
+  meta.textContent = album.count+' '+(album.count===1?'zdjęcie':album.count<=4?'zdjęcia':'zdjęć');
   details.append(title,author,meta);
   open.replaceChildren(frame,details);
   row.append(open);
-  if (album.mine && canEdit) row.append(
+  if (album.mine && canEdit) {
+   const settings = document.createElement('details');
+   settings.className = 'album-settings';
+   const gear = document.createElement('summary');
+   gear.setAttribute('aria-label','Ustawienia albumu '+album.title);
+   gear.title = 'Ustawienia albumu';
+   gear.textContent = '⚙';
+   const panel = document.createElement('div');
+   panel.className = 'album-settings-panel';
+   const visibility = document.createElement('small');
+   visibility.textContent = album.friendsOnly?'Tylko znajomi':'Wszyscy zalogowani';
+   panel.append(visibility,
    button(album.friendsOnly?'Udostępnij zalogowanym':'Ustaw: tylko znajomi',async () => {
     await call('album_visibility',album.friendsOnly?'members':'friends',album.id);
     await refresh();
@@ -164,7 +185,10 @@ async function refresh() {
      await refresh();
     }
    })
-  );
+   );
+   settings.append(gear,panel);
+   row.append(settings);
+  }
   return row;
  }));
  if (!albums.albums.length) albumList.textContent = 'Brak albumów użytkowników.';
