@@ -127,15 +127,32 @@ async function refresh() {
    if (!opened) throw Error('Ten album nie jest już dostępny.');
    showAlbum(opened,open);
   });
-  open.className = 'member-album-open';
-  const icon = document.createElement('span');
-  icon.setAttribute('aria-hidden','true');
-  icon.className = 'member-album-icon';
-  icon.textContent = '▧';
-  open.prepend(icon);
+  open.className = 'album-cover member-album-open';
+  const frame = document.createElement('span');
+  frame.className = 'album-stack';
+  if (album.cover) {
+   const cover = new Image();
+   cover.src = album.cover;
+   cover.alt = '';
+   cover.loading = 'lazy';
+   frame.append(cover);
+  } else {
+   const placeholder = document.createElement('span');
+   placeholder.className = 'member-cover-placeholder';
+   placeholder.setAttribute('aria-hidden','true');
+   placeholder.textContent = '▧';
+   frame.append(placeholder);
+  }
+  const details = document.createElement('span');
+  const title = document.createElement('strong');
+  const author = document.createElement('small');
   const meta = document.createElement('small');
-  meta.textContent = album.owner+' · '+album.count+' zdj. · '+(album.friendsOnly?'tylko znajomi':'zalogowani');
-  row.append(open,meta);
+  title.textContent = album.title;
+  author.textContent = album.owner;
+  meta.textContent = album.count+' zdj. · '+(album.friendsOnly?'tylko znajomi':'zalogowani');
+  details.append(title,author,meta);
+  open.replaceChildren(frame,details);
+  row.append(open);
   if (album.mine && canEdit) row.append(
    button(album.friendsOnly?'Udostępnij zalogowanym':'Ustaw: tylko znajomi',async () => {
     await call('album_visibility',album.friendsOnly?'members':'friends',album.id);
