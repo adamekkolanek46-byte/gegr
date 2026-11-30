@@ -14,7 +14,7 @@
 <div><form id="signin"><label>Kod administratora<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" autocomplete="current-password" required></label><button>Zaloguj się</button></form>
 
 <div id="members" hidden><aside class="admin-sidebar">
-<div class="account"><span>Zalogowano jako</span><strong id="identity"></strong><button id="leave" type="button">Wyloguj</button></div>
+<div class="account"><span>Zalogowano jako</span><strong id="identity"></strong><button id="open-genzie" type="button" hidden>Przejdź do Genzie</button><button id="leave" type="button">Wyloguj</button></div>
 <nav class="admin-shortcuts" aria-label="Sekcje panelu"><button type="button" data-section="overview" aria-controls="panel-overview"><span aria-hidden="true">⌂</span> Pulpit</button>
 <button type="button" data-section="requests" aria-controls="panel-requests"><span aria-hidden="true">✉</span> Prośby o konto</button>
 <button type="button" data-section="people" aria-controls="panel-people"><span aria-hidden="true">♙</span> Uczestnicy</button>
@@ -87,6 +87,7 @@
     if (token) localStorage.setItem(sessionKey,token); else localStorage.removeItem(sessionKey);
     el('signin').hidden = !!token;
     el('members').hidden = !token;
+    el('open-genzie').hidden = true;
     el('feed').replaceChildren();
     el('message').value = '';
     el('admin').hidden = true;
@@ -122,6 +123,7 @@
     const data = await api('list',token);
     if (session!==token || version!==refreshVersion) return;
     el('identity').textContent = data.nickname;
+    el('open-genzie').hidden = !data.admin;
     el('admin').hidden = !data.admin;
     el('account-requests').hidden=!data.admin;
     for (const button of menu) button.hidden = !data.admin && button.dataset.section !== 'posts';
@@ -215,6 +217,7 @@
     const data = await api(op,code,name);
     switchSession(data.session);
     el('identity').textContent = data.nickname;
+    el('open-genzie').hidden = !data.admin;
     el('pin').value = '';
     status('');
     await refresh();
@@ -269,6 +272,13 @@
     draft=null;
     status('Opublikowano.');
     await refresh();
+  });
+  bind('open-genzie','click',async ()=>{
+    const token=session;
+    const account=await api('list',token);
+    if(token!==session || !account.admin) return;
+    localStorage.setItem('genzie.board.session',token);
+    location.assign('/genzie/');
   });
   bind('leave','click',async ()=>{
     await api('logout',session);
