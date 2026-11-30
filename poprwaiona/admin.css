@@ -83,3 +83,24 @@ main { padding-top: 32px; }
 .admin-photo { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .admin-photo input { width: min(100%, 330px); min-width: 0; }
 #people-filter { max-width: 340px; }
+/* Classic Genzie administration */
+body{background:#e9edf5;color:#28344c;font:13px/1.5 Tahoma,Verdana,sans-serif}
+header.shell{min-height:43px;padding-block:7px;background:linear-gradient(#5776b1,#3b5998 55%,#30497e);border-bottom:1px solid #243a68}
+header .logo{font:700 23px Georgia,serif}
+h1{font:700 25px Tahoma,Verdana,sans-serif;color:#253d68}
+h2{font-size:15px;color:#253d68;border-bottom:1px solid #c5ccda;padding-bottom:7px}
+.admin-sidebar,.admin-content>section,#signin{border:1px solid #aab5cc;border-radius:0;box-shadow:none;background:#fff}
+.admin-sidebar{padding:0;color:#28344c}
+.admin-sidebar .account{padding:10px;background:#eef1f7;border-color:#aab5cc}
+.account span{color:#505f7c}
+.admin-shortcuts{gap:0;margin:0}
+.admin-shortcuts button{border:0;border-bottom:1px solid #d4dae6;border-radius:0;color:#254472;background:linear-gradient(#fff,#edf0f7);padding:9px 10px}
+.admin-shortcuts button:hover:not(:disabled){background:#e0e8f7;color:#254472}
+.admin-shortcuts button[aria-pressed="true"]{background:linear-gradient(#5a78b3,#3b5998);color:#fff}
+button,form button:last-child,input,textarea,select{border-radius:0}
+form button:last-child{background:linear-gradient(#5b79b5,#3b5998)}
+.dashboard-grid button{background:linear-gradient(#f9fbff,#e7edf7);border-color:#aab5cc}
+#halloween-admin label{max-width:340px;margin-bottom:8px}
+#halloween-admin .album-checkbox{display:flex;align-items:center}
+.album-checkbox input{width:auto}
+#halloween-preview{display:block;object-fit:cover;border:1px solid #aab5cc;padding:3px;margin:10px 0}

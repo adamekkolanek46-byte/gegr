@@ -135,3 +135,5 @@ body.classic{margin:0;background:#fff;color:#333;font:12px/1.45 "Lucida Grande",
 .classic-searchbar form{display:flex;align-items:center;gap:5px;margin:0}
 .classic-searchbar input{min-width:0;max-width:55vw}
 .classic-searchbar a{font-weight:bold;color:#3b5998}
+.halloween-settings{position:absolute;right:5px;top:20px;text-align:center;width:30px;line-height:27px;border:1px solid #b4bbcd;background:#f2f2f2;color:#3b5998;font-size:17px}
+.member-album-card:has(.halloween-settings:not([hidden]))>.album-cover{padding-right:38px}

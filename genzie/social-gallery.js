@@ -34,18 +34,36 @@ function loadScript(src) {
 }
 const albumList = $('member-albums');
 const albumView = $('member-album-view');
+const halloweenCard = $('halloween-card');
+let halloweenVisible = false;
+const albumDate = value => new Intl.DateTimeFormat('pl-PL',{dateStyle:'long',timeZone:'Europe/Warsaw'}).format(new Date(value));
+async function loadHalloween(credential) {
+ const settings = await call('halloween_get');
+ if (credential!==token() || !account) return;
+ halloweenVisible = settings.visible || settings.admin;
+ halloweenCard.hidden = !halloweenVisible || albumList.hidden;
+ $('halloween-settings').hidden = !settings.admin;
+ if (!halloweenVisible) return;
+ document.querySelectorAll('[data-halloween-title]').forEach(node => {node.textContent=settings.title;});
+ document.querySelectorAll('[data-halloween-date]').forEach(node => {node.textContent=albumDate(settings.date);});
+ halloweenCover.querySelector('img').src='/halloween/miniatury/zdjecie-'+settings.cover+'.jpg';
+ halloween ||= loadScript('/halloween/media.js').then(() => loadScript('/genzie/gallery.js?v=12')).catch(error => {
+  halloween = null;
+  report(error.message);
+ });
+}
 const halloweenCover = $('halloween-cover');
 const halloweenAlbum = $('halloween');
 function hideHalloween() {
  halloweenAlbum.hidden = true;
- halloweenCover.hidden = false;
+ halloweenCard.hidden = !halloweenVisible;
  halloweenCover.setAttribute('aria-expanded','false');
 }
 halloweenCover.onclick = event => {
  event.preventDefault();
  closeAlbum();
  albumList.hidden = true;
- halloweenCover.hidden = true;
+ halloweenCard.hidden = true;
  halloweenCover.setAttribute('aria-expanded','true');
  halloweenAlbum.hidden = false;
  $('halloween-back').focus();
@@ -100,7 +118,7 @@ function showAlbum(album, opener) {
  albumView.replaceChildren(back,title,grid);
  albumList.hidden = true;
  albumView.hidden = false;
- halloweenCover.hidden = true;
+ halloweenCard.hidden = true;
  back.focus();
 }
 $('member-photo-prev').onclick = () => showPhoto(currentPhoto-1);
@@ -158,7 +176,7 @@ async function refresh() {
   const author = document.createElement('small');
   const meta = document.createElement('small');
   title.textContent = album.title;
-  author.textContent = album.owner;
+  author.textContent = album.createdAt ? albumDate(album.createdAt)+' · '+album.owner : album.owner;
   meta.textContent = album.count+' '+(album.count===1?'zdjęcie':album.count<=4?'zdjęcia':'zdjęć');
   details.append(title,author,meta);
   open.replaceChildren(frame,details);
@@ -220,6 +238,7 @@ form.onsubmit = async event => {
 };
 window.addEventListener('genzie:account',event => {
  account = event.detail;
+ halloweenVisible = false;
  version++;
  $('gallery-members').hidden = !account;
  $('gallery-locked').hidden = !!account;
@@ -232,11 +251,7 @@ window.addEventListener('genzie:account',event => {
   form.reset();
   return;
  }
- for (const image of document.querySelectorAll('img[data-src]')) image.src = image.dataset.src;
- halloween ||= loadScript('/halloween/media.js').then(() => loadScript('/genzie/gallery.js?v=12')).catch(error => {
-  halloween = null;
-  report(error.message);
- });
+ loadHalloween(token()).catch(error => report(error.message));
  refresh().catch(error => report(error.message));
 });
 })();

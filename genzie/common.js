@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const api=async(op,credential='',input_text='',request_id=null)=>{
- const endpoint=['albums','album_open','album_create','album_visibility','album_delete','friends','friend_request','friend_accept','friend_remove'].includes(op)?'genzie_social':'genzie_board';
+ const endpoint=op.startsWith('halloween_')?'genzie_halloween':['albums','album_open','album_create','album_visibility','album_delete','friends','friend_request','friend_accept','friend_remove'].includes(op)?'genzie_social':'genzie_board';
  const response=await fetch('https://hldahabandnjzgympxlf.supabase.co/rest/v1/rpc/'+endpoint,{method:'POST',cache:'no-store',headers:{apikey:'sb_publishable_R7nCOfJydmt6Qw6pet9KMA_TE0KJo3I','Content-Type':'application/json'},body:JSON.stringify({op,credential,input_text,request_id}),signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw Error('Nie udało się połączyć. Spróbuj ponownie.');
  const data=await response.json();
