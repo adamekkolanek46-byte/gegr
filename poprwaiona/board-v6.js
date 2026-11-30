@@ -46,6 +46,7 @@ async function api(op,credential=token,input_text='',request_id=null){
 const writable=()=>!!me&&!me.suspended_until;
 function account(){
  $('login-box').hidden=!!me;$('account-bar').hidden=!me;$('identity').textContent=me?.nickname||'';
+ if($('board-admin-tools'))$('board-admin-tools').hidden=!me?.admin||!!me.suspended_until;
  $('compose').hidden=!me||mode!=='board'||!!selectedPost;
  if($('avatar-form'))$('avatar-form').hidden=!writable();
  if($('avatar-current'))paintAvatar($('avatar-current'),me?.avatar,me?.nickname);
@@ -70,11 +71,20 @@ function card(post){
  const body=el('p','post-body',post.body),note=el('aside','admin-note'),noteText=el('p');
  note.append(el('strong','','Notatka administratora'),noteText);
  const counts=el('div','post-counts'),actions=el('div','post-actions'),like=el('button'),reply=el('button','','Skomentuj');
+ const moderate=el('button','','Usuń wpis');
+ moderate.type='button';moderate.hidden=true;
+ moderate.onclick=async()=>{
+  if(!me?.admin||me.suspended_until||!confirm('Usunąć wpis razem z komentarzami i polubieniami?'))return;
+  moderate.disabled=true;
+  try{await api('remove_post',token,'',post.id);status('Wpis usunięty.');await refresh();}
+  catch(error){fail(error);}
+  finally{moderate.disabled=false;}
+ };
  like.type=reply.type='button';reply.setAttribute('aria-expanded','false');
  const discussion=el('div','discussion'),list=el('div','reply-list'),older=el('button','older-replies','Pokaż starsze odpowiedzi'),form=el('form','reply-form'),label=el('label','','Twój komentarz'),input=el('textarea'),submit=el('button','','Opublikuj odpowiedź'),hint=el('p','reply-hint'),login=el('button','reply-login','Zaloguj się, aby odpowiedzieć');
  hint.setAttribute('role','status');input.rows=2;input.maxLength=500;input.required=true;input.placeholder='Napisz komentarz…';input.rows=classic?1:2;label.append(input);form.append(label,submit);
  login.type=older.type='button';login.onclick=loginNeeded;discussion.hidden=true;older.hidden=true;
- discussion.append(older,list,form,login,hint);actions.append(like,reply);const picture=el('img','genzie-post-photo');
+ discussion.append(older,list,form,login,hint);actions.append(like,reply,moderate);const picture=el('img','genzie-post-photo');
  picture.alt='Zdjęcie dodane do wpisu';picture.loading='lazy';picture.style.maxWidth='100%';
  row.append(head,body,picture,note,actions,counts,discussion);
  row.id='post-'+post.id;
@@ -113,7 +123,7 @@ function card(post){
   }catch(e){hint.textContent=e.message;}
   finally{threadLoading=false;older.disabled=false;if(threadAgain){threadAgain=false;thread(true);}}
  }
- function access(){like.disabled=liking||!!me?.suspended_until;form.hidden=!writable();login.hidden=!!me;if(me?.suspended_until)hint.textContent='Możesz czytać odpowiedzi. Publikowanie jest wstrzymane.';}
+ function access(){moderate.hidden=!$('board-admin-tools')||!me?.admin||!!me.suspended_until;like.disabled=liking||!!me?.suspended_until;form.hidden=!writable();login.hidden=!!me;if(me?.suspended_until)hint.textContent='Możesz czytać odpowiedzi. Publikowanie jest wstrzymane.';}
  function update(p){const changed=Number(current.reply_count)!==Number(p.reply_count);current=p;paintAvatar(avatar,p.avatar,p.nickname);if(mode==='highlights'){const badge=row.querySelector('.highlight-badge');if(badge)badge.textContent=p.featured==='both'?'Najnowszy i najpopularniejszy':p.featured==='latest'?'Najnowszy wpis':'Najpopularniejszy wpis';}body.textContent=p.body;picture.hidden=!p.photo;if(p.photo&&picture.getAttribute('src')!==p.photo)picture.src=p.photo;note.hidden=!p.admin_note;noteText.textContent=p.admin_note||'';counts.textContent=p.like_count+' polubień · '+p.reply_count+' odpowiedzi';like.textContent=p.liked?'Lubisz to':'Lubię to';like.classList.toggle('liked',p.liked);like.setAttribute('aria-pressed',String(p.liked));access();if(changed&&!discussion.hidden)thread(true);}
  like.onclick=async()=>{if(liking||!loginNeeded())return;liking=true;access();try{await api(current.liked?'unlike':'like',token,'',post.id);await refresh();}catch(e){fail(e);}finally{liking=false;access();}};
  reply.onclick=()=>{if(classic){discussion.hidden=false;reply.setAttribute('aria-expanded','true');if(writable())input.focus();else loginNeeded();}else{discussion.hidden=!discussion.hidden;reply.setAttribute('aria-expanded',String(!discussion.hidden));if(!discussion.hidden){thread(true);if(writable())input.focus();}}};
